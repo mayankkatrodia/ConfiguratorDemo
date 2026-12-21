@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Real-time 3D car and motorcycle configurator demo built with three.js WebGPU." />
+    <meta name="theme-color" content="#1b1d21" />
+    <title>Vehicle Configurator · WebGPU demo</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='44' fill='%23e8e2d6'/></svg>" />
+    <!-- Start the heavy downloads in parallel with the JS bundle. -->
+    <link rel="preload" href="models/car.glb" as="fetch" crossorigin />
+    <link rel="preload" href="env/studio.hdr" as="fetch" crossorigin />
+    <link rel="preload" href="models/car_shadow.png" as="image" />
+  </head>
+  <body>
+    <header class="top">
+      <div class="brand">Configurator<span id="backend" class="badge">…</span></div>
+      <div id="switch" class="segmented" role="group" aria-label="Vehicle">
+        <button data-vehicle="car" aria-pressed="true">Car</button>
+        <button data-vehicle="bike" aria-pressed="false">Motorcycle</button>
+      </div>
+      <div class="actions">
+        <button id="spin" class="icon" aria-pressed="false" title="Auto-rotate" aria-label="Auto-rotate">⟳</button>
+        <button id="shot" class="icon" title="Save image" aria-label="Save image">⤓</button>
+        <button id="share" class="icon" title="Copy link to this build" aria-label="Copy link to this build">🔗</button>
+      </div>
+    </header>
+
+    <main class="stage">
+      <canvas id="scene" aria-label="3D view of the configured vehicle. Drag to rotate, scroll to zoom."></canvas>
+      <div id="views" class="views" role="group" aria-label="Camera views"></div>
+      <div id="envs" class="envs" role="group" aria-label="Environment"></div>
+      <div id="loader" class="loader on" role="status"><p>Loading 3D model…</p><div class="track"><div id="bar"></div></div></div>
+    </main>
+
+    <aside class="panel">
+      <div class="intro">
+        <h1 id="name"></h1>
+        <p id="tagline"></p>
+        <dl id="specs" class="specs"></dl>
+      </div>
+      <nav id="tabs" class="tabs" role="tablist"></nav>
+      <div id="groups" class="groups" aria-live="polite"></div>
+      <footer class="price">
+        <div>
+          <div class="label">Total price</div>
+          <div id="total" class="total"></div>
+          <div id="monthly" class="monthly"></div>
+        </div>
+        <button id="summaryBtn" class="primary">Summary</button>
+      </footer>
+      <p class="credits">Demo only. Prices are fictional. <a href="CREDITS.md" target="_blank" rel="noopener">Asset credits</a></p>
+    </aside>
+
+    <dialog id="summary">
+      <form method="dialog"><button class="close" aria-label="Close">✕</button></form>
+      <div id="summaryBody"></div>
+      <div class="row"><button id="summaryShare" class="primary">Copy link to build</button></div>
+    </dialog>
+    <div id="toast" class="toast" role="status"></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

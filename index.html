@@ -5,38 +5,46 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content="Real-time 3D car and motorcycle configurator demo built with three.js WebGPU." />
     <meta name="theme-color" content="#1b1d21" />
-    <title>Vehicle Configurator · WebGPU demo</title>
+    <title>Apex • Vehicle Studio</title>
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='44' fill='%23e8e2d6'/></svg>" />
-    <!-- Start the heavy downloads in parallel with the JS bundle. -->
-    <link rel="preload" href="models/car.glb" as="fetch" crossorigin />
-    <link rel="preload" href="env/studio.hdr" as="fetch" crossorigin />
-    <link rel="preload" href="models/car_shadow.png" as="image" />
+    <script>
+      const query = new URLSearchParams(location.hash.slice(1));
+      for (const href of [query.has("bike") ? "models/pan.glb" : "models/m4.glb", "env/" + (["lot","sunset"].includes(query.get("env")) ? query.get("env") : "studio") + ".hdr"]) {
+        const link = document.createElement("link");
+        Object.assign(link, {rel:"preload", as:"fetch", crossOrigin:"anonymous", href});
+        document.head.append(link);
+      }
+    </script>
   </head>
   <body>
     <header class="top">
-      <div class="brand">Configurator<span id="backend" class="badge">…</span></div>
+      <div class="brand"><i></i>APEX <em>Studio</em></div>
       <div id="switch" class="segmented" role="group" aria-label="Vehicle">
         <button data-vehicle="car" aria-pressed="true">Car</button>
         <button data-vehicle="bike" aria-pressed="false">Motorcycle</button>
       </div>
       <div class="actions">
-        <button id="spin" class="icon" aria-pressed="false" title="Auto-rotate" aria-label="Auto-rotate">⟳</button>
-        <button id="shot" class="icon" title="Save image" aria-label="Save image">⤓</button>
-        <button id="share" class="icon" title="Copy link to this build" aria-label="Copy link to this build">🔗</button>
+        <button id="sound" class="icon" title="Start engine" aria-label="Start engine" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3zM16 8q4 4 0 8M19 5q7 7 0 14"/></svg></button>
+        <button id="studio" class="icon" aria-expanded="false" title="Studio: scene, lights and quality" aria-label="Studio settings"><svg viewBox="0 0 24 24"><path d="M4 6h10m4 0h2M4 12h4m4 0h8M4 18h12m4 0h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg><span>Studio</span></button>
+        <button id="share" class="icon" title="Copy link to this build" aria-label="Copy link to this build"><svg viewBox="0 0 24 24"><path d="M8 11l8-5M8 13l8 5"/><circle cx="5" cy="12" r="3"/><circle cx="19" cy="5" r="3"/><circle cx="19" cy="19" r="3"/></svg><span>Share</span></button>
       </div>
     </header>
 
     <main class="stage">
       <canvas id="scene" aria-label="3D view of the configured vehicle. Drag to rotate, scroll to zoom."></canvas>
-      <div id="views" class="views" role="group" aria-label="Camera views"></div>
-      <div id="envs" class="envs" role="group" aria-label="Environment"></div>
+      <div class="hint">Drag to rotate · Scroll to zoom</div>
+      <div class="views"><div id="views" role="group" aria-label="Camera views"></div><i class="sep"></i>
+        <button id="spin" aria-pressed="false" title="Auto-rotate" aria-label="Auto-rotate"><svg viewBox="0 0 24 24"><path d="M20 10a8 8 0 1 0 0 5M20 4v6h-6"/></svg></button>
+        <button id="shot" title="Save image" aria-label="Save image"><svg viewBox="0 0 24 24"><path d="M3 7h5l2-3h4l2 3h5v13H3z"/><circle cx="12" cy="13" r="4"/></svg></button>
+      </div>
+      <button id="rev" class="rev" hidden title="Hold to rev (Space)"><span>Hold to rev</span><kbd>Space</kbd></button>
       <div id="loader" class="loader on" role="status"><p>Loading 3D model…</p><div class="track"><div id="bar"></div></div></div>
     </main>
 
     <aside class="panel">
       <div class="intro">
-        <h1 id="name"></h1>
-        <p id="tagline"></p>
+        <button id="closeStudio" class="close-studio" aria-label="Back to configurator">← Configurator</button>
+        <p id="tagline"></p><h1 id="name"></h1>
         <dl id="specs" class="specs"></dl>
       </div>
       <nav id="tabs" class="tabs" role="tablist"></nav>
@@ -47,7 +55,7 @@
           <div id="total" class="total"></div>
           <div id="monthly" class="monthly"></div>
         </div>
-        <button id="summaryBtn" class="primary">Summary</button>
+        <button id="summaryBtn" class="primary">Summary ➜</button>
       </footer>
       <p class="credits">Demo only. Prices are fictional. <a href="CREDITS.md" target="_blank" rel="noopener">Asset credits</a></p>
     </aside>

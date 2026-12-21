@@ -1,9 +1,22 @@
-# Asset credits
+# Vehicle Studio credits
 
-All prices, names and specs in the demo are fictional. Vehicle names are generic on purpose.
+Prices are illustrative. This independent demo is unaffiliated with the manufacturers.
 
-## 3D models
+## Current vehicles
 
+Both 3D works are licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), as stated in their embedded asset metadata. Trademarks belong to their respective owners.
+
+- [BMW M4 Competition M Package](https://sketchfab.com/3d-models/bmw-m4-competition-m-package-5c0a2dafb1ad408d9fc9eeef9aee531b) by [𝙎𝙍𝙏 𝙋𝙚𝙧𝙛𝙤𝙢𝙖𝙣𝙘𝙚™](https://sketchfab.com/TheRealSRT). [Web derivative](https://github.com/lukaizj/car-mod-saas/blob/main/public/models/ATTRIBUTION.md) with reduced textures, hidden geometry removed and meshopt compression. Runtime materials and graphics selection adapted here.
+- [Ducati Panigale V4](https://sketchfab.com/3d-models/ducati-panigale-v4-47f87e3d70f644289e34cbff91255d0c) by [ROY](https://sketchfab.com/roy.gearloft.in), via Objaverse. Simplified, quantized, meshopt compressed, textures converted to WebP, materials adapted, rear wheel aligned and bike leveled at runtime.
+
+## Audio
+
+[CC0](https://creativecommons.org/publicdomain/zero/1.0/) recordings via Freesound. Start-up, idle and on-throttle excerpts are cut from each recording, encoded to mono MP3 and looped in the browser.
+
+- [AUDIO M4 WAV.wav](https://freesound.org/people/Andreabarata/sounds/335345/) by Andreabarata.
+- [Ducati Panigale V4 sample 2.wav](https://freesound.org/people/rsn267/sounds/584116/) by rsn267.
+
+## Previous demo assets retained for reference
 | File | Asset | Author | License |
 |---|---|---|---|
 | `models/car.glb` | Ferrari 458 Italia (Spider) | [vicent091036](https://sketchfab.com/models/57bf6cc56931426e87494f554df1dab6), as shipped in the [three.js examples](https://github.com/mrdoob/three.js/tree/dev/examples/models/gltf) | Attribution as given by three.js (Sketchfab CC BY 4.0). Not verified: the Sketchfab listing is no longer reachable. |

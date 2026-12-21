@@ -3,7 +3,7 @@ export type Choice = { id: string; name: string; price: number; swatch?: string;
 
 export type Group = {
   id: string;
-  section: 'Exterior' | 'Wheels' | 'Interior' | 'Accessories';
+  section: 'Exterior' | 'Wheels' | 'Accessories';
   label: string;
   /** What the group changes in the scene; see applyChoice in main.ts. */
   target:
@@ -14,16 +14,6 @@ export type Group = {
   choices: Choice[];
 };
 
-export type Accessory = {
-  file: string;
-  /** Where on the vehicle, as fractions of its bounding box: x across, z along (-0.5..0.5). */
-  at: [number, number];
-  /** Longest side of the accessory as a fraction of vehicle length. */
-  size: number;
-  rotY?: number;
-  lift?: number;
-};
-
 export type Vehicle = {
   id: 'car' | 'bike';
   name: string;
@@ -32,14 +22,13 @@ export type Vehicle = {
   file: string;
   /** Rotation that turns the model's nose to +Z. */
   yaw: number;
-  /** Real-world length in metres, used to normalise model scale. */
   length: number;
   /** Nodes whose material gets its own copy so it can be recoloured alone. */
   split: Record<string, string>;
   /** Corrections to the source materials (the downloads ship flat, untuned values). */
   tune: Record<string, { color?: string; roughness?: number; metalness?: number; clearcoat?: number }>;
   groups: Group[];
-  accessories: Record<string, Accessory>;
+  reference: string;
   views: Record<string, { pos: [number, number, number]; target: [number, number, number] }>;
   specs: [string, string][];
 };
@@ -60,191 +49,74 @@ const finishes: Choice[] = [
   { id: 'satin', name: 'Satin matte', price: 4200, value: 'satin' },
 ];
 
+
+const swatch = (id: string, name: string, swatch: string, price = 0): Choice => ({ id, name, swatch, price });
+const rims = [
+  swatch('graphite','Graphite','#373b42'), swatch('silver','Silver','#bbc0c5',450),
+  swatch('bronze','Bronze','#a2794a',720), swatch('black','Black','#131517',260)
+];
+const glass = [
+  { id:'clear', name:'Clear', price:0, value:'0.22' },
+  { id:'smoke', name:'Smoke', price:180, value:'0.53' },
+  { id:'dark', name:'Dark smoke', price:320, value:'0.82' }
+];
+
+function body(bike: boolean): Group[] {
+  return [
+    {id:'paint', section:'Exterior', label:bike?'Fairing & tank':'Body paint', target:{kind:'color',material:'paint'},
+      choices:bike ? paints.map(c=>({...c,price:c.price/5})) : paints},
+    {id:'finish', section:'Exterior', label:'Paint finish', target:{kind:'finish',material:'paint'},
+      choices:bike ? finishes.map(c=>({...c,price:c.price/5})) : finishes},
+    {id:'rims', section:'Wheels', label:'Wheel finish', target:{kind:'color',material:'rims'}, choices:rims}
+  ];
+}
+
 export const vehicles: Record<'car' | 'bike', Vehicle> = {
   car: {
-    id: 'car',
-    name: 'GT Spider',
-    tagline: 'Mid-engine V8 · retractable hardtop · 562 hp',
-    basePrice: 229000,
-    file: 'models/car.glb',
-    yaw: Math.PI,
-    length: 4.53,
-    split: { rim_fl: 'rims', rim_fr: 'rims', rim_rl: 'rims', rim_rr: 'rims' },
-    tune: {
-      Carpet: { color: '#18181a', roughness: 0.3, metalness: 0.4, clearcoat: 1 }, // carbon-fibre parts
-      Interior_light: { color: '#2a2a2c', roughness: 0.75, metalness: 0 },
-      Interior_dark: { color: '#1a1a1b', roughness: 0.8, metalness: 0 },
-      plastic_gray: { color: '#2b2b2d', roughness: 0.6, metalness: 0 },
-      metal_gray: { roughness: 0.35, metalness: 1 },
-      rims: { roughness: 0.28, metalness: 1, clearcoat: 1 },
-      metal_chrome: { roughness: 0.05, metalness: 1 },
-      Tires: { color: '#151515', roughness: 0.92, metalness: 0 },
-      Leather: { roughness: 0.6, metalness: 0 },
-      Leather_red: { roughness: 0.6, metalness: 0 },
-      Taillight_Glass: { roughness: 0.05, metalness: 0, clearcoat: 1 },
-      Projector_Glass: { roughness: 0.05, metalness: 0.8 },
-      Ferrari_Yellow: { roughness: 0.3, metalness: 0.2, clearcoat: 1 },
+    id:'car', name:'M4 Competition', tagline:'BMW  /  G82 Coupé', basePrice:84200,
+    file:'models/m4.glb', yaw:0, length:4.79,
+    split:{Object_6:'paint',Object_7:'paint',Object_23:'paint',Object_33:'rims'},
+    tune:{
+      Meshespiggrill1Mtl:{color:'#42444b',metalness:0.45,roughness:0.39},
+      Meshesm8rim0011Mtl:{color:'#222326',roughness:0.8,metalness:0},
+      rims:{roughness:0.29,metalness:0.8}, Meshesheadlight51Mtl:{roughness:0.12},
+      Meshesblack161Mtl:{color:'#191a1e',roughness:0.42}
     },
-    groups: [
-      { id: 'paint', section: 'Exterior', label: 'Paint', target: { kind: 'color', material: 'Body_Color' }, choices: paints },
-      { id: 'finish', section: 'Exterior', label: 'Paint finish', target: { kind: 'finish', material: 'Body_Color' }, choices: finishes },
-      {
-        id: 'glass', section: 'Exterior', label: 'Window tint', target: { kind: 'glass', material: 'Glass_Gray' },
-        choices: [
-          { id: 'clear', name: 'Clear', price: 0, value: '0.25' },
-          { id: 'tint', name: 'Tinted', price: 450, value: '0.6' },
-          { id: 'privacy', name: 'Privacy', price: 900, value: '0.85' },
-        ],
-      },
-      {
-        id: 'rims', section: 'Wheels', label: 'Rim finish', target: { kind: 'color', material: 'rims' },
-        choices: [
-          { id: 'silver', name: 'Sterling Silver', price: 0, swatch: '#c8cacc' },
-          { id: 'gunmetal', name: 'Gunmetal', price: 1200, swatch: '#3c3f44' },
-          { id: 'black', name: 'Gloss Black', price: 1200, swatch: '#111113' },
-          { id: 'bronze', name: 'Satin Bronze', price: 1900, swatch: '#8a6a3c' },
-          { id: 'gold', name: 'Champagne Gold', price: 1900, swatch: '#c9a45c' },
-        ],
-      },
-      {
-        id: 'centre', section: 'Wheels', label: 'Centre caps', target: { kind: 'color', material: 'Ferrari_Yellow' },
-        choices: [
-          { id: 'yellow', name: 'Yellow', price: 0, swatch: '#f2c200' },
-          { id: 'black', name: 'Black', price: 0, swatch: '#111111' },
-          { id: 'red', name: 'Red', price: 250, swatch: '#b0151a' },
-          { id: 'silver', name: 'Silver', price: 250, swatch: '#c8cacc' },
-        ],
-      },
-      {
-        id: 'leather', section: 'Interior', label: 'Leather', target: { kind: 'color', material: 'Leather' },
-        choices: [
-          { id: 'black', name: 'Nero', price: 0, swatch: '#151515' },
-          { id: 'tan', name: 'Cognac', price: 3200, swatch: '#8b4a22' },
-          { id: 'cream', name: 'Crema', price: 3200, swatch: '#d8c8a8' },
-          { id: 'red', name: 'Bordeaux', price: 3200, swatch: '#5c0f14' },
-        ],
-      },
-      {
-        id: 'stitch', section: 'Interior', label: 'Contrast trim', target: { kind: 'color', material: 'Leather_red' },
-        choices: [
-          { id: 'red', name: 'Red', price: 0, swatch: '#a3120f' },
-          { id: 'black', name: 'Black', price: 0, swatch: '#151515' },
-          { id: 'yellow', name: 'Yellow', price: 600, swatch: '#f0b90b' },
-          { id: 'blue', name: 'Blue', price: 600, swatch: '#1f4fa8' },
-        ],
-      },
-      {
-        id: 'deck', section: 'Accessories', label: 'Rear deck carrier', target: { kind: 'accessory' },
-        choices: [
-          { id: 'none', name: 'None', price: 0 },
-          { id: 'case', name: 'Luggage rack + hard case', price: 1350 },
-          { id: 'cooler', name: 'Rack-mounted cool box', price: 890 },
-        ],
-      },
-      {
-        id: 'cabin', section: 'Accessories', label: 'Passenger seat', target: { kind: 'accessory' },
-        choices: [
-          { id: 'none', name: 'Empty', price: 0 },
-          { id: 'bag', name: 'Leather weekend bag', price: 1190 },
-        ],
-      },
+    groups:[
+      ...body(false),
+      {id:'glass',section:'Exterior',label:'Window tint',target:{kind:'glass',material:'Mesheswindows1Mtl'},choices:glass},
+      {id:'brakes',section:'Wheels',label:'Brake calipers',target:{kind:'color',material:'Caliper1Mtl'},
+        choices:[swatch('red','Red','#c91818'),swatch('blue','Blue','#14419c',280),swatch('gold','Gold','#e3a534',460)]},
+      {id:'decals',section:'Accessories',label:'Motorsport graphics',target:{kind:'accessory'},
+        choices:[{id:'none',name:'No decals',price:0},{id:'race',name:'Tricolour kit',price:650}]}
     ],
-    accessories: {
-      case: { file: 'models/topcase.glb', at: [0, -0.3], size: 0.15 },
-      cooler: { file: 'models/cooler.glb', at: [0, -0.3], size: 0.12 },
-      bag: { file: 'models/backpack.glb', at: [-0.2, -0.02], size: 0.11 },
+    reference:'https://www.bmw-m.com/en/topics/magazine-article-pool/bmw-m-performance-parts-bmw-m3-m4.html',
+    views:{
+      Front:{pos:[4.9,1.65,6],target:[0,0.61,0]}, Side:{pos:[8,1.25,0],target:[0,0.65,0]},
+      Rear:{pos:[-4.8,1.75,-6],target:[0,0.65,0]}, Top:{pos:[0.01,9,0],target:[0,0,0]},
+      Detail:{pos:[1.71,1.15,3.1],target:[0.64,0.68,1.85]},
+      Beam:{pos:[9.5,4.6,10],target:[0,0.38,2.8]}
     },
-    views: {
-      Front: { pos: [4.6, 1.5, 5.8], target: [0, 0.5, 0] },
-      Side: { pos: [8, 1.2, 0], target: [0, 0.5, 0] },
-      Rear: { pos: [-4.4, 1.9, -6], target: [0, 0.5, 0] },
-      Top: { pos: [0.01, 10, 0], target: [0, 0, 0] },
-      Interior: { pos: [0.2, 1.0, -0.25], target: [-0.1, 0.85, 1.4] },
-    },
-    specs: [['Power', '562 hp'], ['0–100 km/h', '3.4 s'], ['Top speed', '325 km/h'], ['Weight', '1,485 kg']],
+    specs:[['Engine','3.0 L I6'],['Body','Coupé'],['Gearbox','8-speed']]
   },
-  bike: {
-    id: 'bike',
-    name: 'Roadster 1200 Custom',
-    tagline: 'V-twin · 86 hp · 108 Nm · hand-built chopper',
-    basePrice: 16890,
-    file: 'models/bike.glb',
-    yaw: 0,
-    length: 2.3,
-    split: {},
-    tune: {
-      '19___Default': { color: '#141414', roughness: 0.9, metalness: 0 }, // tyres
-      '13___Default': { roughness: 0.4, metalness: 0.5, clearcoat: 1 }, // frame
-      '08___Default': { roughness: 0.08, metalness: 1 }, // chrome
-      '21___Default': { roughness: 0.65, metalness: 0 }, // seat
-      '02___Default': { roughness: 0.05, metalness: 0.6 }, // lamp
-    },
-    groups: [
-      {
-        id: 'paint', section: 'Exterior', label: 'Tank & fenders', target: { kind: 'color', material: '01___Default' },
-        choices: [
-          { id: 'yellow', name: 'Canary Yellow', price: 0, swatch: '#e9b10c' },
-          { id: 'red', name: 'Candy Red', price: 450, swatch: '#9e0f18' },
-          { id: 'orange', name: 'Blaze Orange', price: 450, swatch: '#e8640c' },
-          { id: 'teal', name: 'Sea Foam', price: 450, swatch: '#3e8c86' },
-          { id: 'blue', name: 'Midnight Blue', price: 450, swatch: '#16264f' },
-          { id: 'black', name: 'Vivid Black', price: 650, swatch: '#0f0f11' },
-        ],
-      },
-      { id: 'finish', section: 'Exterior', label: 'Paint finish', target: { kind: 'finish', material: '01___Default' }, choices: finishes.map((c) => ({ ...c, price: c.price / 5 })) },
-      {
-        id: 'frame', section: 'Exterior', label: 'Frame', target: { kind: 'color', material: '13___Default' },
-        choices: [
-          { id: 'graphite', name: 'Graphite', price: 0, swatch: '#3a3c40' },
-          { id: 'black', name: 'Gloss Black', price: 0, swatch: '#111113' },
-          { id: 'red', name: 'Oxide Red', price: 390, swatch: '#6d1a12' },
-          { id: 'white', name: 'Bone White', price: 390, swatch: '#d9d4c7' },
-        ],
-      },
-      {
-        id: 'metal', section: 'Wheels', label: 'Hardware & spokes', target: { kind: 'color', material: '08___Default' },
-        choices: [
-          { id: 'chrome', name: 'Chrome', price: 0, swatch: '#e6e8ea' },
-          { id: 'black', name: 'Black chrome', price: 690, swatch: '#2b2d31' },
-          { id: 'brass', name: 'Brass', price: 890, swatch: '#b08d47' },
-        ],
-      },
-      {
-        id: 'seat', section: 'Interior', label: 'Seat', target: { kind: 'color', material: '21___Default' },
-        choices: [
-          { id: 'oxblood', name: 'Oxblood leather', price: 0, swatch: '#5a1012' },
-          { id: 'black', name: 'Black leather', price: 0, swatch: '#141414' },
-          { id: 'tan', name: 'Saddle tan', price: 320, swatch: '#8b5a2b' },
-          { id: 'brown', name: 'Distressed brown', price: 320, swatch: '#4a2f1d' },
-        ],
-      },
-      {
-        id: 'luggage', section: 'Accessories', label: 'Rear luggage', target: { kind: 'accessory' },
-        choices: [
-          { id: 'none', name: 'None', price: 0 },
-          { id: 'topcase', name: 'Hard top case', price: 420 },
-          { id: 'cooler', name: 'Touring cool box', price: 260 },
-        ],
-      },
-      {
-        id: 'tankbag', section: 'Accessories', label: 'Tank bag', target: { kind: 'accessory' },
-        choices: [
-          { id: 'none', name: 'None', price: 0 },
-          { id: 'backpack', name: 'Quick-lock tank bag', price: 180 },
-        ],
-      },
+  bike:{
+    id:'bike',name:'Panigale V4',tagline:'Ducati  /  Superbike',basePrice:25900,
+    file:'models/pan.glb',yaw:Math.PI,length:2.1,
+    split:{Object_155:'screen',Object_187:'rims',Object_200:'rims'},
+    tune:{Material_black_plastic:{color:'#23262c',metalness:0.15,roughness:0.46},'Material.035':{color:'#444850',roughness:0.33,metalness:0.68},rims:{metalness:0.75,roughness:0.35},rubber_tyre:{color:'#1b1c20',roughness:0.82}},
+    groups:[
+      ...body(true),
+      {id:'rotor',section:'Wheels',label:'Disc finish',target:{kind:'color',material:'polish_matle'},
+        choices:[swatch('steel','Steel','#cacaca'),swatch('titanium','Titanium','#77777b',180)]},
+      {id:'screen',section:'Accessories',label:'Windscreen',target:{kind:'glass',material:'screen'},choices:glass}
     ],
-    accessories: {
-      topcase: { file: 'models/topcase.glb', at: [0, -0.36], size: 0.22, rotY: 0 },
-      cooler: { file: 'models/cooler.glb', at: [0, -0.36], size: 0.2, rotY: 0 },
-      backpack: { file: 'models/backpack.glb', at: [0, -0.04], size: 0.11, rotY: Math.PI },
+    reference:'https://www.proveliberemoto.it/en/home/484-screen-race-alto-ducati-panigale-v4-2018-2019-4-5-cm-smoke-wrs.html',
+    views:{
+      Front:{pos:[2.6,1.1,2.65],target:[0,0.55,0]}, Side:{pos:[3.8,0.95,0],target:[0,0.55,0]},
+      Rear:{pos:[0,0.94,-3.55],target:[0,0.55,0]}, Top:{pos:[0.01,4.4,0],target:[0,0,0]},
+      Detail:{pos:[0.84,0.96,1.32],target:[0.16,0.76,0.62]},
+      Beam:{pos:[7.6,3.1,7.3],target:[0,0.34,2.25]}
     },
-    views: {
-      Front: { pos: [2.6, 1.3, 3.3], target: [0, 0.5, 0] },
-      Side: { pos: [4.6, 0.9, 0], target: [0, 0.5, 0] },
-      Rear: { pos: [-2.4, 1.6, -3.4], target: [0, 0.5, 0] },
-      Top: { pos: [0.01, 5.5, 0], target: [0, 0, 0] },
-    },
-    specs: [['Power', '86 hp'], ['Torque', '108 Nm'], ['Seat height', '690 mm'], ['Wet weight', '262 kg']],
-  },
+    specs:[['Engine','V4'],['Capacity','1,103 cc'],['Gearbox','6-speed']]
+  }
 };

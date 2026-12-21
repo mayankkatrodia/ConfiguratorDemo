@@ -29,7 +29,11 @@ svg {width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;strok
 .hint {bottom:calc(4% + 56px);font-size:12px;background:#ffffffbd;padding:4px 12px;border-radius:15px;color:#404450;pointer-events:none}
 .loader {display:none;position:absolute;inset:0;align-items:center;justify-content:center;flex-direction:column;background:#e3e5e8}
 .loader.on {display:flex}
-.track {height:3px;width:190px;background:#c5c8cb}
+.track {height:3px;width:190px;background:#c5c8cb;position:relative;overflow:hidden}
+/* Work in progress with no measurable fraction (shader compilation): a sweep, not a fake percentage. */
+.track.working::after {content:'';position:absolute;inset:0 auto 0 0;width:35%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.85),transparent);animation:sweep 1.1s linear infinite}
+@keyframes sweep {from{transform:translateX(-100%)} to{transform:translateX(290%)}}
+@media (prefers-reduced-motion: reduce) {.track.working::after{animation:none;opacity:.5;width:100%}}
 #bar {height:100%;background:var(--accent);transform-origin:left;transform:scaleX(0)}
 .panel {--pad:clamp(20px,2vw,34px);display:flex;flex-direction:column;min-height:0;background:white;box-shadow:-6px 0 30px #1111;z-index:1}
 .intro {padding:clamp(18px,3.6vh,42px) var(--pad) 0}

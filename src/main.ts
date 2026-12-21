@@ -426,13 +426,21 @@ async function show(v: Vehicle) {
   writeHash();
   const ld = $('#loader');
   ld.classList.add('on');
-  const bar = $('#bar');
-  ld.querySelector('p')!.textContent = 'Preparing ' + v.name + '…';
-  bar.style.transform = 'scaleX(0)';
+  const bar = $('#bar'), label = ld.querySelector('p')!, track = bar.parentElement!;
+  // The bar only moves on real signals: downloaded bytes, then "setup finished".
+  // Shader compilation reports nothing useful (the driver finishes its slow pipelines in one block),
+  // so that stage holds the bar and shows an activity sweep instead of an invented percentage.
+  const step = (text: string, fill: number) => {
+    if (token !== showToken) return;
+    label.textContent = text;
+    bar.style.transform = `scaleX(${fill})`;
+  };
+  track.classList.remove('working');
+  step('Downloading ' + v.name + '…', 0);
   let l: Loaded;
   try {
     [l] = await Promise.all([
-      prepare(v, p => { if (token === showToken) bar.style.transform = 'scaleX(' + p + ')'; }),
+      prepare(v, p => step(p < 1 ? 'Downloading ' + v.name + '…' : 'Preparing materials…', 0.65 * p)),
       environment.set(env, renderer)
     ]);
   } catch (error) {
@@ -441,6 +449,7 @@ async function show(v: Vehicle) {
     return;
   }
   if (token !== showToken) return;
+  step('Compiling shaders…', 0.75);
   for (const o of loaded.values()) o.root.removeFromParent();
   scene.add(l.root);
   activeEnvironment=env;
@@ -455,13 +464,17 @@ async function show(v: Vehicle) {
 
   goTo(activeView || 'Front', true);
   // Build every shader before revealing, so the first interaction doesn't hitch.
+  track.classList.add('working');
   try {
     await renderer.compileAsync(scene, camera);
   } catch {
     if (token === showToken) rendererError();
     return;
+  } finally {
+    if (token === showToken) track.classList.remove('working');
   }
   if (token !== showToken) return;
+  bar.style.transform = 'scaleX(1)';
   dirty = true;
   ld.classList.remove('on');
   updateChips();

@@ -39,7 +39,7 @@ For a quick alignment check, open **Studio**, select **Night**, **Lights → Hig
 | Rendering | three.js r188 `WebGPURenderer` | WebGPU where available, automatic WebGL 2 fallback (force it with `?webgl`). |
 | Shaders | TSL (three.js node materials) | Shared materials, ground projection, reflection and atmosphere on both backends. |
 | Build | Vite 8 + TypeScript 7 | Fast dev server, small static output for GitHub Pages. |
-| Geometry | glTF + `EXT_meshopt_compression` + quantization | Meshopt decodes faster than Draco, here on a worker pool. The Panigale went from 18.3 MB to 1.95 MB. |
+| Geometry | glTF + `EXT_meshopt_compression`, **lossless** | Full source detail, no simplification, original textures. Welding and meshopt stream coding take the M4 from 3.7 MB to 1.64 MB and the Panigale from 17.5 MB to 6.45 MB, both verified bit-exact. Decoded on a worker pool. |
 | Threads | Web Workers | Mesh decode, HDR decode and HDR pixel work run off the main thread (see [Loading](#loading-and-threads)). |
 | Audio | Web Audio API | Sample-based engine: RPM crossfades, HRTF panning and convolution reverb per environment. |
 | Lighting | Poly Haven HDRIs (CC0) | 1K `.hdr` for lighting and reflections, 4K WebP panorama for what you see. |
@@ -99,7 +99,9 @@ npm install
 npm run dev
 ```
 
-`npm run build` writes the static site to `dist/`. `npm run assets` re-compresses the Panigale source model in `assets-src/` into `public/models/`.
+`npm run build` writes the static site to `dist/`. `npm run assets` rebuilds both models from `assets-src/` into `public/models/` and then runs `scripts/verify-lossless.mjs`. The verifier fails unless every vertex position, normal and UV, the triangle count, the material and node names and the texture bytes match the source exactly.
+
+Why not KTX2 textures: the models carry only 54 KB (M4) and 113 KB (Panigale) of textures. Basis Universal would add a transcoder download and re-encode those textures lossily, so they ship as the original JPEG, PNG and WebP files.
 
 ## Project layout
 
@@ -118,7 +120,8 @@ src/vehicles.ts       catalogue: options, prices, material targets, accessory pl
 src/environments.ts   studio / ground-projected environments, worker HDR loading, reflective floor
 assets-src/           original downloaded models
 public/models, env    optimised models and environments that ship
-scripts/optimize-assets.mjs   glTF-Transform pipeline
+scripts/optimize-assets.mjs   lossless glTF-Transform pipeline
+scripts/verify-lossless.mjs   proves output == source (geometry, names, textures)
 ```
 
 To add an option, add a `Group` to a vehicle in `src/vehicles.ts`. Colour, finish and glass groups target a material by name. The graphics kit switches the material on the fitted body panels.

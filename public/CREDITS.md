@@ -26,7 +26,7 @@ Both 3D works are licensed under [CC BY 4.0](https://creativecommons.org/license
 | `models/backpack.glb` | [Backpack](https://poly.pizza/m/5UQVd1Agl11) | Alex Safayan | CC BY 3.0 |
 | `models/cooler.glb` | [Cooler Box](https://poly.pizza/m/63CkYTkeQP) | MilkAndBanana | CC0 |
 
-Models were re-compressed (meshopt, quantized, simplified) with `npm run assets`; geometry is otherwise unchanged.
+The M4 and Panigale are re-compressed losslessly (welded, meshopt) with `npm run assets`. Geometry and textures are verified identical to the downloads.
 
 ## Environments (HDRIs)
 

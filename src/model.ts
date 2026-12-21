@@ -1,4 +1,30 @@
 import * as THREE from 'three/webgpu';
+import { texture, uniform, mix, smoothstep, fwidth, max } from 'three/tsl';
+
+/**
+ * Two-colour decals (white logo on red) with alpha-tested magnification (Green, Valve 2007): the bilinear
+ * blend between the two colours is read as a coverage value and cut with an edge one screen pixel wide,
+ * so the model's own low-resolution logo keeps crisp edges up close instead of smearing.
+ * shortcut: assumes a red background (sampled from the bottom-left texel) and white ink; a multi-colour
+ * decal would need a real multi-channel SDF.
+ */
+export function sharpDecal(old: THREE.MeshStandardMaterial) {
+  const decal = new THREE.MeshPhysicalNodeMaterial();
+  THREE.MeshStandardMaterial.prototype.copy.call(decal, old);
+  const map = old.map!;
+  const image = map.image as CanvasImageSource & { width: number; height: number };
+  const canvas = new OffscreenCanvas(1, 1);
+  const ctx = canvas.getContext('2d')!;
+  ctx.drawImage(image, 2, image.height - 3, 1, 1, 0, 0, 1, 1);
+  const [r, g, b] = ctx.getImageData(0, 0, 1, 1).data;
+  const ground = new THREE.Color().setRGB(r / 255, g / 255, b / 255, THREE.SRGBColorSpace);
+  const background = uniform(ground), ink = uniform(new THREE.Color(1, 1, 1));
+  // Green channel separates white ink from red ground best.
+  const coverage = texture(map).g.sub(background.g).div(ink.g.sub(background.g)).clamp(0, 1);
+  const edge = max(fwidth(coverage), 0.02).mul(0.75);
+  decal.colorNode = mix(background, ink, smoothstep(edge.oneMinus().mul(0.5), edge.add(1).mul(0.5), coverage)).mul(uniform(decal.color));
+  return decal;
+}
 
 // Correct the offset in this asset after normalization, in world metres.
 // Move the rotating assembly with its fasteners, keeping the fixed through

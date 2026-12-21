@@ -1,7 +1,9 @@
 import { fitLamps, readLighting, type Lighting } from './lamps';
 import { createSpill } from './spill';
 import { lightsPanel, scenePanel, sceneDefaults, type Effects, type Quality } from './light-panel';
-import { alignRearWheel, configureGlass, optics } from './model';
+import { alignRearWheel, configureGlass, optics, sharpDecal } from './model';
+// Panigale's two-colour logo decals: tank wordmark and front badge.
+const decals = ['body_red_paint.004', 'body_red_paint.002'];
 import { createPipeline, geometryLayer } from './occlusion';
 import { automotivePaint, createPaintSamples, setFinish, wheelSurface } from './paint';
 import { startEngine, stopEngine, setThrottle, updateEngine, setRoom, engineRunning } from './audio';
@@ -94,9 +96,9 @@ async function prepare(v: Vehicle, onProgress?: (p: number) => void): Promise<Lo
     const key = v.split[m.name] ?? (['body_red_paint','body_red_paint.005','body_red_paint.001'].includes(old.name) ? 'paint' : old.name);
     if (!mats.has(key)) {
       const rubber = key==='rubber_tyre' || key==='Meshesm8rim0011Mtl';
-      const p = key === 'paint' ? surface.paint :
+      const p = key === 'paint' ? surface.paint : decals.includes(key) ? sharpDecal(old) :
         (rubber || key==='rims') ? wheelSurface(rubber) : new THREE.MeshPhysicalMaterial();
-      if (key !== 'paint') THREE.MeshStandardMaterial.prototype.copy.call(p, old);
+      if (key !== 'paint' && !decals.includes(key)) THREE.MeshStandardMaterial.prototype.copy.call(p, old);
       p.name = key;
       const t = v.tune[key];
       if (t) Object.assign(p, { ...t, color: t.color ? new THREE.Color(t.color) : p.color, sheenColor: t.sheenColor ? new THREE.Color(t.sheenColor) : p.sheenColor });
@@ -107,6 +109,9 @@ async function prepare(v: Vehicle, onProgress?: (p: number) => void): Promise<Lo
       configureGlass(m, m.material as THREE.MeshPhysicalMaterial, v.id);
     } else if (!m.material.transparent) m.layers.enable(geometryLayer);
   });
+  // Full anisotropic filtering: decals and trim on curved panels are mostly seen at grazing angles.
+  const anisotropy = renderer.getMaxAnisotropy();
+  for (const mat of mats.values()) for (const t of Object.values(mat)) if ((t as THREE.Texture | null)?.isTexture) (t as THREE.Texture).anisotropy = anisotropy;
   if (v.id === "car") {
     // A dark radiator behind the open intake prevents the bright floor showing through.
     const radiator = new THREE.Mesh(new THREE.BoxGeometry(1.46,0.52,0.1),

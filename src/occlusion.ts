@@ -92,7 +92,11 @@ export function createPipeline(renderer: THREE.WebGPURenderer, scene: THREE.Scen
       const occlusion = look.quality === 'Ultra' ? s(gi.getAONode()).r : look.quality === 'High' ? s(gtao.getTextureNode()).r : s(fast.getTextureNode()).r;
       let ctx = builtinAOContext(occlusion);
       if (look.quality !== 'Performance') {
-        ctx = builtinIndirectSpecularContext(s(reflections.getTextureNode()), ctx);
+        // Single-ray SSR only approximates glossy lobes; on rough surfaces (satin paint, matte plastic) its noisy
+        // mirror hits over-brighten at grazing angles and TRAA smears them into haze. Fade it out there and let the
+        // prefiltered environment carry rough reflections. Premultiplied, so scaling rgb and coverage together is exact.
+        const glossy = smoothstep(0.5, 0.3, s(mr).g);
+        ctx = builtinIndirectSpecularContext(s(reflections.getTextureNode()).mul(glossy), ctx);
         ctx = builtinShadowContext(s(contact.getTextureNode()).r, sun, ctx);
       }
       if (look.quality === 'Ultra') ctx = builtinIndirectDiffuseContext(vec4(s(gi.getGINode()).rgb, 0), ctx);

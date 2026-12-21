@@ -3,7 +3,7 @@
 //  - what the camera sees: a ground-projected 4K panorama outdoors, or a glossy reflective floor in the studio.
 // Outdoors the sun direction is read from the HDR so the cast shadow matches the photo.
 import * as THREE from 'three/webgpu';
-import { texture, equirectUV, float, reflector, vec3, mix, uniform, cameraPosition, positionWorld, smoothstep, textureBicubic } from 'three/tsl';
+import { texture, equirectUV, float, reflector, context, vec3, mix, uniform, cameraPosition, positionWorld, smoothstep, textureBicubic } from 'three/tsl';
 import { getGroundProjectedNormal } from 'three/addons/tsl/utils/GroundedSkybox.js';
 import type { HdrRequest, HdrResult } from './hdr.worker';
 
@@ -103,6 +103,17 @@ export function createEnvironment(scene: THREE.Scene, light: boolean) {
   const reflectivity = uniform(0.13);
   const reflection = reflector({ resolutionScale: light ? 0.25 : 0.5, generateMipmaps: true, bounces: false });
   reflection.target.rotateX(-Math.PI / 2);
+  // The mirror re-renders the scene inside the main beauty pass, whose renderer.contextNode injects
+  // screen-space AO/SSR/GI/contact shadows computed for the *main* camera. three.js r188 does not reset it
+  // for the mirror camera, so those inputs land on the wrong pixels as ghost silhouettes on the floor.
+  const mirror = reflection.reflector as unknown as { updateBefore(frame: { renderer: THREE.WebGPURenderer }): unknown };
+  const neutral = context();
+  const renderMirror = mirror.updateBefore.bind(mirror);
+  mirror.updateBefore = (frame) => {
+    const previous = frame.renderer.contextNode;
+    frame.renderer.contextNode = neutral;
+    try { return renderMirror(frame); } finally { frame.renderer.contextNode = previous; }
+  };
   const floorMat = new THREE.MeshBasicNodeMaterial();
   const fade = smoothstep(float(3), float(16), positionWorld.xz.length());
   const blurred = textureBicubic(reflection, float(0.12)).rgb; // slight blur reads as a polished epoxy floor

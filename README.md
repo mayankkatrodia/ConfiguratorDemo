@@ -2,7 +2,9 @@
 
 A real-time 3D configurator for a car and a motorcycle that runs in the browser. You can pick paint, finish, wheels, interior and accessories, change the scene (studio, open lot, golden hour), see the price update as you go, and share your build as a link.
 
-**Live demo:** https://&lt;your-user&gt;.github.io/ConfiguratorDemo/ (GitHub Pages; deployed on every push to `main`)
+**Live demo:** https://mayankkatrodia.github.io/ConfiguratorDemo/ (GitHub Pages; deployed on every push to `main`)
+
+**Example builds:** [yellow metallic at golden hour](https://mayankkatrodia.github.io/ConfiguratorDemo/#car&env=sunset&paint=yellow&finish=metallic&rims=black) · [blue in the studio](https://mayankkatrodia.github.io/ConfiguratorDemo/#car&env=studio&paint=blue&finish=metallic) · [chopper on the open lot](https://mayankkatrodia.github.io/ConfiguratorDemo/#bike&env=lot&paint=red&luggage=topcase)
 
 ## Features
 

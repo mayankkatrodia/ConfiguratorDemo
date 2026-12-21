@@ -26,7 +26,7 @@ export type Vehicle = {
   /** Nodes whose material gets its own copy so it can be recoloured alone. */
   split: Record<string, string>;
   /** Corrections to the source materials (the downloads ship flat, untuned values). */
-  tune: Record<string, { color?: string; roughness?: number; metalness?: number; clearcoat?: number }>;
+  tune: Record<string, { color?: string; roughness?: number; metalness?: number; clearcoat?: number; sheen?: number; sheenRoughness?: number; sheenColor?: string }>;
   groups: Group[];
   reference: string;
   views: Record<string, { pos: [number, number, number]; target: [number, number, number] }>;
@@ -102,8 +102,10 @@ export const vehicles: Record<'car' | 'bike', Vehicle> = {
   bike:{
     id:'bike',name:'Panigale V4',tagline:'Ducati  /  Superbike',basePrice:25900,
     file:'models/pan.glb',yaw:Math.PI,length:2.1,
-    split:{Object_155:'screen',Object_187:'rims',Object_200:'rims'},
-    tune:{Material_black_plastic:{color:'#23262c',metalness:0.15,roughness:0.46},'Material.035':{color:'#444850',roughness:0.33,metalness:0.68},rims:{metalness:0.75,roughness:0.35},rubber_tyre:{color:'#1b1c20',roughness:0.82}},
+    split:{Object_155:'screen',Object_187:'rims',Object_200:'rims',Object_14:'seat'},
+    tune:{Material_black_plastic:{color:'#23262c',metalness:0.15,roughness:0.46},'Material.035':{color:'#444850',roughness:0.33,metalness:0.68},rims:{metalness:0.75,roughness:0.35},rubber_tyre:{color:'#1b1c20',roughness:0.82},
+      // Suede-like seat cover: fibres scatter at grazing angles (Charlie sheen) instead of a specular highlight.
+      seat:{color:'#151619',roughness:0.78,metalness:0,sheen:1,sheenRoughness:0.5,sheenColor:'#3b3c42'}},
     groups:[
       ...body(true),
       {id:'rotor',section:'Wheels',label:'Disc finish',target:{kind:'color',material:'polish_matle'},

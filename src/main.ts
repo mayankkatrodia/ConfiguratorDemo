@@ -21,14 +21,17 @@ const fmt = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD',
 const canvas = $<HTMLCanvasElement>('#scene');
 // WebGPU first; three.js falls back to WebGL2 automatically on browsers without it.
 // ?webgl forces the fallback path, for testing.
-const renderer = new THREE.WebGPURenderer({ canvas, antialias: true, forceWebGL: new URLSearchParams(location.search).has('webgl') });
+const forceWebGL = new URLSearchParams(location.search).has('webgl');
+// HDR screens get an extended-range canvas; highlights (chrome, lamps, sun glints) go past SDR white.
+const hdr = !forceWebGL && matchMedia('(dynamic-range: high)').matches;
+const renderer = new THREE.WebGPURenderer({ canvas, antialias: true, forceWebGL, outputType: hdr ? THREE.HalfFloatType : undefined });
 const light = matchMedia('(pointer: coarse)').matches || navigator.hardwareConcurrency <= 4;
 // Fidelity first: Ultra supersamples 1x screens to 1.5x on top of 4x MSAA. Weak or touch devices start on High.
 const qualities: Quality[] = ['Ultra','High','Performance'];
 let quality = qualities.find(q => q === localStorage.getItem('quality')) ?? (light ? 'High' : 'Ultra');
 const pixelRatio = () => quality === 'Ultra' ? Math.min(Math.max(devicePixelRatio, 1.5), 2) : Math.min(devicePixelRatio, quality === 'High' ? 1.5 : 1);
 renderer.setPixelRatio(pixelRatio());
-let dirty = true;
+let dirty = true, settle = 0;
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 // Khronos PBR Neutral: keeps paint on screen matching its swatch (ACES pushes saturated reds toward orange).
 renderer.toneMapping = THREE.NeutralToneMapping;
@@ -96,7 +99,7 @@ async function prepare(v: Vehicle, onProgress?: (p: number) => void): Promise<Lo
       if (key !== 'paint') THREE.MeshStandardMaterial.prototype.copy.call(p, old);
       p.name = key;
       const t = v.tune[key];
-      if (t) Object.assign(p, { ...t, color: t.color ? new THREE.Color(t.color) : p.color });
+      if (t) Object.assign(p, { ...t, color: t.color ? new THREE.Color(t.color) : p.color, sheenColor: t.sheenColor ? new THREE.Color(t.sheenColor) : p.sheenColor });
       mats.set(key, p);
     }
     m.material = mats.get(key)!;
@@ -524,9 +527,13 @@ function animate() {
   }
   controls.update(dt);
   if (engineRunning()) updateEngine(dt, camera, current.id === 'bike' ? exhaust.set(0.12,0.45,-0.55) : exhaust.set(0,0.35,0.1-current.length/2));
-  if (dirty && !document.hidden) {
+  // Temporal effects (TRAA, SSGI, SSR) keep converging for a moment after the view stops changing.
+  if (dirty) settle = pipeline.temporal ? 64 : 1;
+  if (settle > 0 && !document.hidden) {
     dirty = false;
+    settle--;
     pipeline.render(activeView==='Detail'?0.72:current.length,controls.getDistance(),fx.ev);
+    if (!raysOn && env.id === 'sunset' && quality === 'Ultra' && environment.sun.shadow.map) changeAO();
   }
 }
 
@@ -538,10 +545,13 @@ await renderer.init().catch(error => {
 });
 const gpu = (renderer.backend as {isWebGPUBackend?:boolean}).isWebGPUBackend === true;
 samples = createPaintSamples(renderer,scene,environment.sun,environment.rim,gpu);
-const pipeline = createPipeline(renderer,scene,camera,light,spill);
+const pipeline = createPipeline(renderer,scene,camera,light,spill,gpu,environment.sun,gpu && hdr ? 3 : 1);
 const backend = gpu ? 'WebGPU' : 'WebGL 2';
+let raysOn = false;
 function changeAO() {
-  pipeline.select(quality === 'Performance' || !gpu ? 'SSAO' : 'GTAO',fx.bloom,fx.portrait);
+  // God rays sample the sun's shadow map, which exists only after the first shadowed frame.
+  raysOn = env.id === 'sunset' && quality === 'Ultra' && !!environment.sun.shadow.map;
+  pipeline.select({ quality, bloom: fx.bloom, portrait: fx.portrait, rays: raysOn, flare: env.id === 'night' });
   dirty = true;
 }
 function setQuality(q: Quality) {

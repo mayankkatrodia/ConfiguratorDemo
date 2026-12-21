@@ -16,9 +16,10 @@ A real-time 3D configurator for a car and a motorcycle that runs in the browser.
 - **Engine sound.** The speaker button starts the engine: a recorded start-up hands over to a seamless idle loop. Hold **Hold to rev** (or Space) to raise RPM; release and it falls back to idle. See [Engine sound](#engine-sound).
 - Review the price and option breakdown, export a PNG or share the active vehicle, options, lighting, scene settings and camera preset by URL. Free orbit angles and settings for other scenes stay local.
 - **Render quality** (Studio → Scene, remembered per browser):
-  - **Ultra** (default on desktop): supersamples 1× screens at 1.5× on top of 4× MSAA, with GTAO.
-  - **High** (default on touch or ≤4-core devices): native pixel ratio up to 1.5×, with GTAO.
-  - **Performance**: 1× pixel ratio with SSAO.
+  - **Ultra** (default on desktop): supersamples 1× screens at 1.5×, temporal AA, screen-space global illumination, reflections and contact shadows, plus god rays at golden hour.
+  - **High** (default on touch or ≤4-core devices): native pixel ratio up to 1.5×, temporal AA, GTAO, screen-space reflections and contact shadows.
+  - **Performance**: 1× pixel ratio, temporal AA and SSAO.
+  - The WebGL 2 fallback keeps 4× MSAA with SSAO composited on top.
 - On phones and narrow portrait screens the configurator sits under a larger viewport, and the rev control shrinks to a thumb-sized button.
 
 ### Compare environments
@@ -54,11 +55,29 @@ For a quick alignment check, open **Studio**, select **Night**, **Lights → Hig
    - The sun direction is found from the brightest HDR pixel, and a soft shadow-mapped light is placed there, so the shadow matches the photo.
    - In the studio, a half-resolution TSL `reflector()` gives a slightly blurred glossy floor that fades into the backdrop.
    - An orthographic underside pass captures each loaded vehicle once. Multiple filtered height bands create close tyre contact and softer chassis shading.
-   - Render quality selects GTAO with bilateral filtering or lower-cost SSAO. A separate geometry pass excludes transparent surfaces. Contact and directional shadows stay active in all modes.
+   - Screen-space contact shadows (WebGPU, High and Ultra) add the fine sun shadow under trim and tyres that the shadow map is too coarse for.
    - Outdoor sun direction uses the HDR peak rotated into world space. The direct light replaces the brightest solar radiance in the environment to avoid double lighting.
 5. **Per-material tuning.** The downloaded models ship with flat, identical material values. A `tune` table in `src/vehicles.ts` sets carbon fibre, chrome, tyres, leather and lamps to believable roughness and metalness.
 6. **Paint samples and glass.** The colour and finish previews share the vehicle paint shader and environment. The window and windscreen use transmission with material-specific IOR and tint absorption. Thickness and IOR are visual approximations.
-7. **Supersampling.** On Ultra, a 1× display renders at 1.5× and is filtered down, on top of 4× MSAA. That removes the shimmer on thin chrome trim and panel gaps. The scene renders only when something changes, so the extra cost applies only while you move the camera.
+7. **Screen-space lighting, injected into the materials (WebGPU).** A cheap pre-pass writes depth, normals, metalness/roughness and motion vectors. From it:
+   - **SSGI** (Ultra) traces one bounce of diffuse light and its own ambient occlusion. It traces the reprojected *previous* frame, so bounces accumulate over time.
+   - **GTAO** (High) or **SSAO** (Performance) supplies occlusion on lower presets.
+   - **SSR** traces glossy reflections, so the floor, the other wheel and the bodywork show up in paint and chrome.
+
+   These are fed into the beauty pass through three.js's built-in lighting contexts rather than composited on top. Occlusion darkens only indirect light, and reflections go through each material's BRDF and Fresnel.
+8. **Temporal anti-aliasing and supersampling.** TRAA resolves jittered frames into a supersampled image. On Ultra, a 1× display also renders at 1.5×. Rendering is on demand, but after the camera stops the frame keeps refining for about a second, then the GPU goes idle.
+9. **Material extensions.** Glass and the polycarbonate screen use physical dispersion (20 / Abbe number: soda-lime ≈ 58, polycarbonate ≈ 30). The Panigale seat uses Charlie sheen, so it reads as suede rather than plastic.
+10. **Lens and output.**
+    - A gentle optical vignette and sub-quantisation sensor grain, which also dithers out gradient banding.
+    - Lens-flare ghosts from the lamps at night only.
+    - Volumetric god rays from the sun at golden hour.
+    - **HDR displays** (`dynamic-range: high`) get an extended-range half-float canvas. Neutral tone mapping is scaled to the display's headroom, so chrome glints and lamps go brighter than SDR white while midtones are unchanged.
+
+**Considered and left out on purpose:**
+- **Rect-area lights.** The studio softboxes are already painted into the HDR, so area lights would light the car twice.
+- **IES profiles.** There is no measured data for these lamps; the headlights use their own projected beams.
+- **Anisotropic rotors and rims.** The models have no tangent basis aligned with the machining direction, and a wrong highlight direction looks worse than none.
+- **Path tracing, Gaussian-splat backdrops and hardware ray tracing.** These are not in three.js's WebGPU renderer, there is no licensed scan, and WebGPU does not expose ray-tracing hardware yet, respectively.
 
 ### Loading and threads
 
@@ -115,7 +134,7 @@ src/spill.ts          shared headlight projection and ground illumination
 src/atmosphere.ts     height fog and depth-limited scattering
 src/mist.ts           six-axis directional mist textures
 src/paint.ts          triplanar paint, wheel materials and finish previews
-src/occlusion.ts      ambient occlusion, camera effects and compositing
+src/occlusion.ts      render pipeline: pre-pass, SSGI/GTAO/SSR/contact shadows, TRAA, lens, HDR output
 src/vehicles.ts       catalogue: options, prices, material targets, accessory placement, camera views
 src/environments.ts   studio / ground-projected environments, worker HDR loading, reflective floor
 assets-src/           original downloaded models

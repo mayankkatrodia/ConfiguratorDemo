@@ -183,7 +183,7 @@ dialog .row {margin-top:.75rem;text-align:right}
  body {grid-template-rows:52px minmax(0,1fr) auto}
  .segmented button {min-height:34px;padding:0 9px;font-size:12px}
  .icon {width:34px}
- #summaryBtn {position:fixed;top:62px;left:10px;margin:0;background:var(--glass)}
+ #summaryBtn {position:fixed;z-index:1;top:62px;left:10px;margin:0;background:var(--glass)} /* above the 3D view it sits on */
  .rev {width:70px;height:70px;right:10px;top:12px}
  .console {padding:0 8px 4px}
  #menu {margin:0 -8px}

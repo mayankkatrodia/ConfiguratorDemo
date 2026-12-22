@@ -139,7 +139,8 @@ function applyChoice(l: Loaded, g: Group, ch: Choice) {
   dirty = true;
   const t = g.target;
   if (t.kind === 'material') {
-    (l.root.getObjectByName('Shape body') as THREE.Mesh).material = l.finishes!.materials[ch.id as FinishId];
+    const finish = l.finishes!.materials[ch.id as FinishId];
+    l.root.traverse(o => { if (o.name === 'Shape body') (o as THREE.Mesh).material = finish; });
     return;
   }
   if (t.kind === 'coat') return l.finishes!.setCoat(ch.id);

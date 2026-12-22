@@ -1,49 +1,55 @@
 import * as THREE from 'three/webgpu';
 
-// A paint "speed shape": the sculpted sample body paint suppliers use to show colour travel.
-// Built as a parametric surface so it has clean normals, tangents along its length and UVs in metres.
+// A paint "speed shape": the sculpted sample paint suppliers spray to show colour travel.
+// A rounded superellipsoid cap with fender and haunch lobes, a cockpit bubble and a short flared
+// base wall. Built in code for clean normals, tangents along the length and UVs in metres.
 export const shapeLength = 1.8;
-const width = 0.31, height = 0.4, exponent = 2.8;
+const halfLength = shapeLength / 2, halfWidth = 0.42, crown = 0.27, wall = 0.07;
+const plan = 2.6; // footprint superellipse exponent: rounded rectangle
 const bell = (x: number, c: number, s: number) => Math.exp(-(((x - c) / s) ** 2));
 
-/** s: 0 tail → 1 nose. a: 0 right sill → π left sill, over the roof. */
-function surface(s: number, a: number, out = new THREE.Vector3()) {
-  const plan = Math.pow(Math.max(0, 1 - Math.pow(Math.abs(2 * s - 1), 2.4)), 0.45);
-  const w = width * plan * (1 + 0.075 * bell(s, 0.23, 0.075) + 0.085 * bell(s, 0.75, 0.08));
-  const h = height * (0.42 + 0.58 * bell(s, 0.44, 0.3)) * (0.55 + 0.45 * Math.sqrt(plan));
-  const c = Math.cos(a);
-  const y = Math.pow(Math.sin(a), 2 / exponent);
-  // Shoulder crease and a tucked-in sill, so highlights break and flop like on a car body.
-  const flare = (1 + 0.028 * bell(y, 0.6, 0.05)) * (1 - 0.07 * Math.pow(1 - y, 5));
-  return out.set(-Math.sign(c) * Math.pow(Math.abs(c), 2 / exponent) * w * flare, h * y, (s - 0.5) * shapeLength);
+// Normalised plan coordinates: E along the length (-1 tail, +1 nose), X across (-1 right, +1 left).
+const lobes = (E: number) => 1 + 0.13 * bell(E, 0.5, 0.22) + 0.19 * bell(E, -0.5, 0.25) - 0.08 * bell(E, 0, 0.17);
+const across = (E: number) => Math.pow(Math.max(0, 1 - Math.pow(Math.abs(E), plan)), 1 / plan);
+
+function point(E: number, X: number, out = new THREE.Vector3()) {
+  const d = Math.min(1, Math.pow(Math.pow(Math.abs(E), plan) + Math.pow(Math.abs(X), plan), 1 / plan));
+  const u = X / Math.max(across(E), 1e-6);
+  const fenders = 0.3 * bell(Math.abs(u), 0.58, 0.2) * (0.85 * bell(E, 0.48, 0.2) + bell(E, -0.5, 0.24));
+  const cockpit = 0.42 * bell(u, 0, 0.28) * bell(E, -0.12, 0.3);
+  const bonnet = -0.06 * bell(u, 0, 0.3) * bell(E, 0.48, 0.24);
+  const rise = 0.55 + 0.45 * bell(E, -0.15, 0.6);
+  const cap = Math.pow(Math.max(0, 1 - Math.pow(d, 2.4)), 1 / 2.2);
+  return out.set(X * halfWidth * lobes(E), wall + crown * rise * (1 + fenders + cockpit + bonnet) * cap, E * halfLength);
 }
 
-function outward(s: number, a: number) {
-  const e = 1e-3, p = surface(s, a);
-  const ds = surface(Math.min(s + e, 1), a).sub(surface(Math.max(s - e, 0), a));
-  const da = surface(s, a + e).sub(surface(s, a - e));
-  return { p, n: ds.cross(da).normalize() };
+function frame(E: number, X: number) {
+  const e = 1e-3, p = point(E, X);
+  const dE = point(E + e, X).sub(point(E - e, X));
+  const dX = point(E, X + e).sub(point(E, X - e));
+  return { p, n: dE.cross(dX).normalize() };
 }
 
-function body(material: THREE.Material) {
-  const S = 220, A = 140;
-  const pos = new Float32Array((S + 1) * (A + 1) * 3), uvs = new Float32Array((S + 1) * (A + 1) * 2);
+/** Grid in (s, t) ∈ [-1, 1]², packed towards the rim where the cap turns vertical. */
+function grid(rows: number, cols: number, at: (s: number, t: number, out: THREE.Vector3) => void) {
+  const pos = new Float32Array((rows + 1) * (cols + 1) * 3), uvs = new Float32Array((rows + 1) * (cols + 1) * 2);
   const p = new THREE.Vector3(), q = new THREE.Vector3();
-  const along = new Float32Array(A + 1);
-  for (let i = 0; i <= S; i++) {
+  const along = new Float32Array(cols + 1);
+  for (let i = 0; i <= rows; i++) {
     let around = 0;
-    for (let j = 0; j <= A; j++) {
-      const k = i * (A + 1) + j;
-      surface(i / S, (j / A) * Math.PI, p).toArray(pos, k * 3);
+    for (let j = 0; j <= cols; j++) {
+      const k = i * (cols + 1) + j;
+      at(i / rows, j / cols, p);
+      p.toArray(pos, k * 3);
       if (j) around += p.distanceTo(q.fromArray(pos, (k - 1) * 3));
-      if (i) along[j] += p.distanceTo(q.fromArray(pos, (k - A - 1) * 3));
+      if (i) along[j] += p.distanceTo(q.fromArray(pos, (k - cols - 1) * 3));
       uvs[k * 2] = along[j];
       uvs[k * 2 + 1] = around;
     }
   }
   const index: number[] = [];
-  for (let i = 0; i < S; i++) for (let j = 0; j < A; j++) {
-    const a = i * (A + 1) + j, b = a + A + 1;
+  for (let i = 0; i < rows; i++) for (let j = 0; j < cols; j++) {
+    const a = i * (cols + 1) + j, b = a + cols + 1;
     index.push(a, b, a + 1, b, b + 1, a + 1);
   }
   const geometry = new THREE.BufferGeometry();
@@ -51,13 +57,13 @@ function body(material: THREE.Material) {
   geometry.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
   geometry.setIndex(index);
   geometry.computeVertexNormals();
-  // Tangents follow the length, so brushing and the carbon warp run nose to tail.
+  // Tangents follow the rows (the length), so brushing and the carbon warp run nose to tail.
   const normal = geometry.getAttribute('normal');
-  const tangents = new Float32Array((S + 1) * (A + 1) * 4);
+  const tangents = new Float32Array((rows + 1) * (cols + 1) * 4);
   const n = new THREE.Vector3(), t = new THREE.Vector3();
-  for (let i = 0; i <= S; i++) for (let j = 0; j <= A; j++) {
-    const k = i * (A + 1) + j;
-    t.fromArray(pos, Math.min(i + 1, S) * (A + 1) * 3 + j * 3).sub(q.fromArray(pos, Math.max(i - 1, 0) * (A + 1) * 3 + j * 3));
+  for (let i = 0; i <= rows; i++) for (let j = 0; j <= cols; j++) {
+    const k = i * (cols + 1) + j;
+    t.fromArray(pos, (Math.min(i + 1, rows) * (cols + 1) + j) * 3).sub(q.fromArray(pos, (Math.max(i - 1, 0) * (cols + 1) + j) * 3));
     n.fromBufferAttribute(normal, k);
     t.addScaledVector(n, -n.dot(t));
     if (t.lengthSq() < 1e-12) t.set(0, 0, 1);
@@ -65,25 +71,56 @@ function body(material: THREE.Material) {
     tangents[k * 4 + 3] = 1;
   }
   geometry.setAttribute('tangent', new THREE.BufferAttribute(tangents, 4));
-  const mesh = new THREE.Mesh(geometry, material);
-  mesh.name = 'Shape body';
-  return mesh;
+  return geometry;
+}
+
+const pack = (t: number) => Math.sin(Math.PI / 2 * (2 * t - 1));
+
+// Rim of the footprint, tail → nose along the right side (side -1) or left (side 1).
+const rim = (s: number, side: number) => { const E = pack(s); return [E, side * across(E)] as const; };
+
+function body(material: THREE.Material) {
+  const cap = grid(260, 180, (s, t, out) => { const E = pack(s); point(E, pack(t) * across(E), out); });
+  // The base wall drops from the rim to the floor and flares out slightly, like the moulded lip on a real sample.
+  const base = grid(260, 8, (s, t, out) => {
+    const side = s < 0.5 ? -1 : 1, k = s < 0.5 ? s * 2 : 2 - s * 2;
+    const [E, X] = rim(k, side);
+    point(E, X, out);
+    const flare = 1 + 0.03 * t;
+    out.set(out.x * flare, wall * (1 - t), out.z * flare);
+  });
+  const group = [cap, base].map(geometry => {
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.name = 'Shape body';
+    return mesh;
+  });
+  return group;
 }
 
 function underside() {
   const outline = new THREE.Shape();
-  for (let i = 0; i <= 120; i++) { const p = surface(i / 120, 0); i ? outline.lineTo(p.x, p.z) : outline.moveTo(p.x, p.z); }
-  for (let i = 120; i >= 0; i--) { const p = surface(i / 120, Math.PI); outline.lineTo(p.x, p.z); }
+  for (let i = 0; i <= 160; i++) {
+    const [E, X] = rim(i / 160, -1), p = point(E, X).multiplyScalar(1.03);
+    i ? outline.lineTo(p.x, p.z) : outline.moveTo(p.x, p.z);
+  }
+  for (let i = 160; i >= 0; i--) { const [E, X] = rim(i / 160, 1), p = point(E, X).multiplyScalar(1.03); outline.lineTo(p.x, p.z); }
   const geometry = new THREE.ShapeGeometry(outline, 1).rotateX(Math.PI / 2);
   const mesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ name: 'underside', color: 0x08090b, roughness: 0.8 }));
   mesh.position.y = 0.001;
   return mesh;
 }
 
-/** A lamp lens following the surface through (s, a) points; fitLamps drives it by its circuit name. */
+/** Points on the contour d = level of the footprint, by angle: 0 at the nose tip, ±π at the tail, + is the left side. */
+const contour = (level: number, from: number, to: number, steps = 10) =>
+  Array.from({ length: steps + 1 }, (_, i) => {
+    const a = from + (to - from) * i / steps, c = Math.cos(a), s = Math.sin(a);
+    return [level * Math.sign(c) * Math.pow(Math.abs(c), 2 / plan), level * Math.sign(s) * Math.pow(Math.abs(s), 2 / plan)] as [number, number];
+  });
+
+/** A lamp lens laid on the body along plan points; fitLamps drives it by its circuit name. */
 function lamp(circuit: string, points: [number, number][], radius: number) {
-  const path = new THREE.CatmullRomCurve3(points.map(([s, a]) => {
-    const { p, n } = outward(s, a);
+  const path = new THREE.CatmullRomCurve3(points.map(([E, X]) => {
+    const { p, n } = frame(E, X);
     return p.addScaledVector(n, radius * 0.35);
   }));
   const mesh = new THREE.Mesh(new THREE.TubeGeometry(path, points.length * 6, radius, 8), new THREE.MeshBasicMaterial());
@@ -91,27 +128,21 @@ function lamp(circuit: string, points: [number, number][], radius: number) {
   mesh.userData.lamp = circuit;
   return mesh;
 }
-const run = (s0: number, s1: number, a: number, steps = 8) =>
-  Array.from({ length: steps + 1 }, (_, i): [number, number] => [s0 + (s1 - s0) * i / steps, a]);
-const mirror = (points: [number, number][]) => points.map(([s, a]): [number, number] => [s, Math.PI - a]);
 
 export function buildShape(material: THREE.Material) {
   const group = new THREE.Group();
-  group.add(body(material), underside());
-  const tip = 0.998, tail = 0.002;
-  // Wrap-around running light and brake bar; both halves meet at the nose and tail.
-  const drl = run(0.9, tip, 0.15 * Math.PI);
-  group.add(lamp('running', [...drl, ...mirror(drl).reverse()], 0.0045));
-  const brake = run(0.11, tail, 0.3 * Math.PI);
-  group.add(lamp('tail', [...brake, ...mirror(brake).reverse()], 0.006));
+  group.add(...body(material), underside());
+  // Wrap-around running light across the nose and brake bar across the tail.
+  group.add(lamp('running', contour(0.95, -0.62, 0.62, 24), 0.0045));
+  group.add(lamp('tail', contour(0.94, Math.PI - 0.58, Math.PI + 0.58, 22), 0.006));
   for (const [side, turn] of [[1, 'left'], [-1, 'right']] as const) {
-    const flip = (points: [number, number][]) => side === 1 ? mirror(points) : points;
+    const arc = (level: number, a: number, b: number, steps = 6) => contour(level, side * a, side * b, steps);
     group.add(
-      lamp('main', flip(run(0.958, 0.985, 0.1 * Math.PI, 4)), 0.007),
-      lamp('dipped', flip(run(0.928, 0.952, 0.1 * Math.PI, 4)), 0.007),
-      lamp(turn, flip(run(0.86, 0.893, 0.15 * Math.PI, 4)), 0.0045),
-      lamp(turn, flip(run(0.655, 0.69, 0.2 * Math.PI, 4)), 0.004),
-      lamp(turn, flip(run(0.118, 0.15, 0.3 * Math.PI, 4)), 0.006),
+      lamp('main', arc(0.89, 0.16, 0.3), 0.007),
+      lamp('dipped', arc(0.89, 0.34, 0.48), 0.007),
+      lamp(turn, arc(0.95, 0.68, 0.86), 0.0045),
+      lamp(turn, arc(0.975, 1.3, 1.42), 0.004),
+      lamp(turn, arc(0.94, Math.PI - 0.66, Math.PI - 0.82), 0.006),
     );
   }
   return group;

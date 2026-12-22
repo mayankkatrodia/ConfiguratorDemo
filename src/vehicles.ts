@@ -90,8 +90,8 @@ export const vehicles: Record<Vehicle['id'], Vehicle> = {
         {id:'matte',name:'Matte film',price:0},{id:'bare',name:'No clear coat',price:0}]}
     ],
     views:{
-      Front:{pos:[1.55,0.78,1.75],target:[0,0.17,0]}, Side:{pos:[2.7,0.5,0],target:[0,0.17,0]},
-      Rear:{pos:[-1.45,0.72,-1.85],target:[0,0.17,0]}, Top:{pos:[0.01,3.3,0],target:[0,0,0]},
+      Front:{pos:[1.7,0.95,1.9],target:[0,0.2,0]}, Side:{pos:[2.9,0.62,0],target:[0,0.2,0]},
+      Rear:{pos:[-1.6,0.9,-2],target:[0,0.2,0]}, Top:{pos:[0.01,3.4,0],target:[0,0,0]},
       Detail:{pos:[0.62,0.5,0.5],target:[0.2,0.3,0.12]},
       Beam:{pos:[5,2.2,5.2],target:[0,0.2,1.6]}
     }

@@ -34,7 +34,7 @@ export const icon=(id:string)=>`<svg viewBox="0 0 24 24" aria-hidden="true"><pat
 const toggle = (name:string,title:string,on:boolean) =>
   `<button class="light-option" data-effect="${name}" aria-pressed="${on}">${title}<i></i></button>`;
 
-export function lightsPanel(bike:boolean, lamps:Lighting) {
+export function lightsPanel(bike:boolean, reverse:boolean, lamps:Lighting) {
   const modes = (name:string, values:readonly string[], titles:string[], selected:string) =>
     '<div class="modes">'+values.map((v,i)=>
       `<button data-${name}="${v}" aria-pressed="${v===selected}">${icon(v)}${titles[i]}</button>`).join('')+'</div>';
@@ -48,7 +48,7 @@ export function lightsPanel(bike:boolean, lamps:Lighting) {
     </fieldset>
     <div class="toggle-row">
       ${toggle('brake','Brake lights',lamps.brake)}
-      ${bike?'':toggle('reverse','Reverse',lamps.reverse)}
+      ${reverse?toggle('reverse','Reverse',lamps.reverse):''}
     </div>
     <button class="scene-link" id="inspectBeam">${icon('high')} Inspect beam pattern <span>↗</span></button>
   </div>`;

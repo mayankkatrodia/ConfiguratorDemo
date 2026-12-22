@@ -236,6 +236,8 @@ body[data-theme=night] .light-option[aria-pressed=false] i {background:#44536b}
 /* ---- Vehicle first: the stage only holds camera controls; settings live in Studio ---- */
 .views {display:flex;align-items:center;gap:2px}
 #views {display:flex}
+/* More views than a phone is wide: the view names scroll, the buttons beside them stay put */
+@media(max-width:480px) {.views{max-width:calc(100vw - 16px)}#views{min-width:0;overflow-x:auto;scrollbar-width:none}.views button{flex:none}}
 .views .sep {width:1px;height:20px;background:var(--line);margin:0 6px}
 #spin,#shot {display:grid;place-items:center;width:36px;min-height:36px;padding:0;border-radius:50%;color:var(--muted)}
 #spin svg,#shot svg {width:18px;height:18px}

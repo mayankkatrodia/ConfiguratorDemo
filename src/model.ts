@@ -52,13 +52,14 @@ export function alignRearWheel(src: THREE.Group) {
   src.updateMatrixWorld(true);
 }
 
+// dispersion = 20 / Abbe number: soda-lime glass V≈58, polycarbonate V≈30.
+const carGlass = {ior:1.52, thickness:0.005, dispersion:20/58, label:'Glass'};
 export const optics = {
-  // dispersion = 20 / Abbe number: soda-lime glass V≈58, polycarbonate V≈30.
-  car: {ior:1.52, thickness:0.005, dispersion:20/58, label:'Glass'},
+  car: carGlass, concept: carGlass,
   bike: {ior:1.586, thickness:0.003, dispersion:20/30, label:'Polycarbonate'}
 };
 
-export function configureGlass(mesh: THREE.Mesh, glass: THREE.MeshPhysicalMaterial, id: 'car'|'bike') {
+export function configureGlass(mesh: THREE.Mesh, glass: THREE.MeshPhysicalMaterial, id: keyof typeof optics) {
   const spec = optics[id];
   glass.ior = spec.ior;
   glass.dispersion = spec.dispersion;

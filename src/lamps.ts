@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import type { Vehicle } from './vehicles';
 
 export const beams = ['off', 'drl', 'low', 'high'] as const;
 export const signals = ['off', 'left', 'hazard', 'right'] as const;
@@ -20,7 +21,7 @@ export function readLighting(p: URLSearchParams, noReverse: boolean): Lighting {
 
 // The downloaded meshes combine both sides. Trace the lens contours once in
 // the normalized frame instead of illuminating the entire shared material.
-export function fitLamps(root: THREE.Group, kind: 'car' | 'bike' | 'sample') {
+export function fitLamps(root: THREE.Group, kind: Vehicle['id']) {
   const bike = kind === 'bike';
   const parts = new THREE.Group();
   parts.name = 'Light assemblies';
@@ -56,6 +57,38 @@ export function fitLamps(root: THREE.Group, kind: 'car' | 'bike' | 'sample') {
     lamp.name = channel;
     parts.add(lamp);
   }
+  // The concept car has a separate mesh for every lens: light the lens itself, a hair in front of the unlit one.
+  function lens(channel: Circuit, name: string, side = 0, from = 0) {
+    const source = root.getObjectByName(name) as THREE.Mesh;
+    (source.material as THREE.MeshPhysicalMaterial).emissive.set(0);
+    const geometry = source.geometry.clone().applyMatrix4(source.matrixWorld);
+    const p = geometry.attributes.position, index = geometry.index!.array, kept: number[] = [];
+    for (let i=0;i<index.length;i+=3) {
+      const x = (p.getX(index[i])+p.getX(index[i+1])+p.getX(index[i+2]))/3;
+      if (!side || x*side > from) kept.push(index[i],index[i+1],index[i+2]);
+    }
+    if (!kept.length) throw new Error('Missing lens for '+channel);
+    geometry.setIndex(kept);
+    const lamp = new THREE.Mesh(geometry,channels[channel]);
+    Object.assign(channels[channel],{polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-4});
+    // Circuits share a lens: high beam covers low, low covers daytime running, a flashing indicator covers all.
+    lamp.renderOrder = ['running','dipped','main','left','right'].indexOf(channel)+1;
+    lamp.name = channel;
+    parts.add(lamp);
+    if (channel==='dipped') {
+      new THREE.Box3().setFromBufferAttribute(new THREE.Float32BufferAttribute(kept.flatMap(i=>[Math.abs(p.getX(i)),p.getY(i),p.getZ(i)]),3)).getCenter(centers.low);
+      centers.high.copy(centers.low);
+    }
+  }
+  if (kind === 'concept') {
+    root.updateWorldMatrix(true,true);
+    for (const c of ['running','dipped','main'] as const) lens(c,'BodyHeadlights');
+    lens('tail','BodyTaillights');
+    for (const [c,side] of [['left',1],['right',-1]] as const) {
+      lens(c,'BodyTurnsignalsRear',side);
+      lens(c,'BodyHeadlights',side,0.69);
+    }
+  }
   // The speed shape models its own lenses; only wire them to their circuits.
   if (kind === 'sample') root.traverse(o => {
     const circuit = o.userData.lamp as Circuit | undefined;
@@ -65,7 +98,7 @@ export function fitLamps(root: THREE.Group, kind: 'car' | 'bike' | 'sample') {
     if (center.x > 0 && (circuit === 'dipped' || circuit === 'main')) centers[circuit === 'dipped' ? 'low' : 'high'].copy(center);
   });
   // Looking forward along +Z, the driver's left is +X.
-  if (kind !== 'sample') for (const side of [1,-1]) {
+  if (kind === 'car' || bike) for (const side of [1,-1]) {
     const turn = side===1 ? 'left' : 'right';
     if (bike) {
       strip(turn,[93],side,false,[0.268,1.09],[0.341,1.105],0.005);
@@ -88,6 +121,8 @@ export function fitLamps(root: THREE.Group, kind: 'car' | 'bike' | 'sample') {
   const amber = new THREE.Color(1,0.22,0.008);
   const white = new THREE.Color(0.78,0.9,1);
   const red = new THREE.Color(1,0.008,0.002);
+  // Whole lenses instead of thin strips: at strip brightness red and amber would clip to white.
+  const tint = kind==='concept' ? 0.25 : 1;
   function drive(key:Circuit, color:THREE.Color, level:number) {
     channels[key].visible = level>0;
     channels[key].color.copy(color).multiplyScalar(level);
@@ -96,12 +131,12 @@ export function fitLamps(root: THREE.Group, kind: 'car' | 'bike' | 'sample') {
     const {beam,signal,brake,reverse}=state;
     const left = lit && (signal==='left' || signal==='hazard');
     const right = lit && (signal==='right' || signal==='hazard');
-    drive('left',amber,left?13:0);
-    drive('right',amber,right?13:0);
+    drive('left',amber,left?13*tint:0);
+    drive('right',amber,right?13*tint:0);
     drive('running',white,beam==='off'?0:3);
     drive('dipped',white,beam==='low'||beam==='high'?8:0);
     drive('main',white,beam==='high'?17:0);
-    drive('tail',red,brake?19:beam==='low'||beam==='high'?3:0);
+    drive('tail',red,(brake?19:beam==='low'||beam==='high'?3:0)*tint);
     drive('reverse',white,reverse?5:0);
     return {left,right,centers};
   };

@@ -11,7 +11,7 @@
       // A plain visit picks up the build you left; a shared link always wins.
       if (!location.hash && localStorage.build) history.replaceState(null, "", localStorage.build);
       const query = new URLSearchParams(location.hash.slice(1));
-      for (const href of [query.has("sample") ? null : query.has("bike") ? "models/pan.glb" : "models/m4.glb", "env/" + (["lot","sunset"].includes(query.get("env")) ? query.get("env") : "studio") + ".hdr"].filter(Boolean)) {
+      for (const href of [query.has("sample") ? null : "models/" + (query.has("bike") ? "pan" : query.has("car") ? "m4" : "concept") + ".glb", "env/" + (["lot","sunset"].includes(query.get("env")) ? query.get("env") : "studio") + ".hdr"].filter(Boolean)) {
         const link = document.createElement("link");
         Object.assign(link, {rel:"preload", as:"fetch", crossOrigin:"anonymous", href});
         document.head.append(link);
@@ -22,7 +22,8 @@
     <header class="top">
       <div class="brand"><i></i>APEX <em>Studio</em></div>
       <div id="switch" class="segmented" role="group" aria-label="Vehicle">
-        <button data-vehicle="car" aria-pressed="true">Car</button>
+        <button data-vehicle="concept" aria-pressed="true">Concept</button>
+        <button data-vehicle="car" aria-pressed="false">M4</button>
         <button data-vehicle="bike" aria-pressed="false">Motorcycle</button>
         <button data-vehicle="sample" aria-pressed="false">Sample</button>
       </div>

@@ -3,7 +3,7 @@ export type Choice = { id: string; name: string; price: number; swatch?: string;
 
 export type Group = {
   id: string;
-  section: 'Exterior' | 'Wheels' | 'Accessories';
+  section: 'Exterior' | 'Wheels' | 'Interior' | 'Accessories';
   label: string;
   /** What the group changes in the scene; see applyChoice in main.ts. */
   target:
@@ -17,7 +17,7 @@ export type Group = {
 };
 
 export type Vehicle = {
-  id: 'car' | 'bike' | 'sample';
+  id: 'concept' | 'car' | 'bike' | 'sample';
   name: string;
   tagline: string;
   basePrice: number;
@@ -25,10 +25,12 @@ export type Vehicle = {
   /** Rotation that turns the model's nose to +Z. */
   yaw: number;
   length: number;
-  /** Nodes whose material gets its own copy so it can be recoloured alone. */
+  /** Nodes or source materials that get their own named material, so it can be recoloured alone. */
   split: Record<string, string>;
   /** Corrections to the source materials (the downloads ship flat, untuned values). */
   tune: Record<string, { color?: string; roughness?: number; metalness?: number; clearcoat?: number; sheen?: number; sheenRoughness?: number; sheenColor?: string }>;
+  /** Door nodes and how far each swings open around its hinge, in radians. */
+  doors?: Record<string, number>;
   groups: Group[];
   reference: string;
   views: Record<string, { pos: [number, number, number]; target: [number, number, number] }>;
@@ -95,6 +97,31 @@ export const vehicles: Record<Vehicle['id'], Vehicle> = {
       Detail:{pos:[0.62,0.5,0.5],target:[0.2,0.3,0.12]},
       Beam:{pos:[5,2.2,5.2],target:[0,0.2,1.6]}
     }
+  },
+  concept: {
+    id:'concept', name:'Concept Coupé', tagline:'Khronos  /  Showcase car', basePrice:128000,
+    file:'models/concept.glb', yaw:0, length:4.36,
+    split:{'Paint 1 Carmine':'paint','Paint 2 Carmine':'accent',Rim1:'rims','Interior 3 Carmine':'trim'},
+    tune:{rims:{roughness:0.29,metalness:0.8}, accent:{roughness:0.3,metalness:0.2,clearcoat:1}},
+    doors:{BodyDoorLColor1:-1.1,BodyDoorRColor1:1.1},
+    groups:[
+      ...body(false),
+      {id:'accent',section:'Exterior',label:'Roof & lower body',target:{kind:'color',material:'accent'},
+        choices:[swatch('black','Black','#101114'),swatch('graphite','Graphite','#373b42',900),swatch('silver','Silver','#bbc0c5',900),swatch('carmine','Dark carmine','#4a0a0c',1200)]},
+      {id:'glass',section:'Exterior',label:'Window tint',target:{kind:'glass',material:'Glass'},choices:glass},
+      {id:'brakes',section:'Wheels',label:'Brake calipers',target:{kind:'color',material:'Brake'},
+        choices:[swatch('red','Red','#c91818'),swatch('blue','Blue','#14419c',280),swatch('gold','Gold','#e3a534',460)]},
+      {id:'trim',section:'Interior',label:'Seats & trim',target:{kind:'color',material:'trim'},
+        choices:[swatch('carmine','Carmine','#7f0f08'),swatch('black','Black','#17181b'),swatch('cream','Cream','#d9d0c0',1400),swatch('navy','Navy','#1b2b46',1400),swatch('tan','Tan','#8a5a33',1400)]}
+    ],
+    reference:'',
+    views:{
+      Front:{pos:[4.5,1.5,5.5],target:[0,0.5,0]}, Side:{pos:[7.4,1.15,0],target:[0,0.55,0]},
+      Rear:{pos:[-4.4,1.65,-5.5],target:[0,0.55,0]}, Top:{pos:[0.01,8.4,0],target:[0,0,0]},
+      Detail:{pos:[1.75,1.05,3.3],target:[0.68,0.6,2]}, Interior:{pos:[3.1,1.6,-1.6],target:[0.2,0.6,0.2]},
+      Beam:{pos:[9.5,4.6,10],target:[0,0.38,2.8]}
+    },
+    specs:[['Body','Coupé'],['Doors','2'],['Length','4.36 m']]
   },
   car: {
     id:'car', name:'M4 Competition', tagline:'BMW  /  G82 Coupé', basePrice:84200,

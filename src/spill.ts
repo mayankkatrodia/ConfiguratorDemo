@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { float, positionWorld, smoothstep, uniform, vec2, vec3 } from 'three/tsl';
 import type { Lighting } from './lamps';
+import type { Vehicle } from './vehicles';
 
 type Point = THREE.Node<'vec3'>;
 type Scalar = THREE.Node<'float'>;
@@ -64,13 +65,12 @@ export function createSpill(scene: THREE.Scene) {
   plane.position.y = 0.003;
   plane.renderOrder = 3;
   scene.add(plane);
-  function update(kind:'car'|'bike'|'sample', mode:string, state:Lighting, flash:{left:boolean;right:boolean},
+  function update(kind:Vehicle['id'], mode:string, state:Lighting, flash:{left:boolean;right:boolean},
     centers:{low:THREE.Vector3;high:THREE.Vector3}) {
     lowLens.value.copy(centers.low);
     highLens.value.copy(centers.high);
-    const bike = kind!=='car';
-    tailZ.value = kind==='car' ? 2.21 : kind==='bike' ? 0.925 : 0.9;
-    tailX.value = kind==='car' ? 0.62 : kind==='bike' ? 0.04 : 0.2;
+    const bike = kind==='bike'||kind==='sample';
+    [tailZ.value,tailX.value] = {concept:[1.8,0.47],car:[2.21,0.62],bike:[0.925,0.04],sample:[0.9,0.2]}[kind];
     gain.value = mode==='night' ? 0.8 : mode==='studio' ? 0.52 : mode==='sunset' ? 0.22 : 0.09;
     dipped.value = state.beam==='low'||state.beam==='high' ? (bike?36:60) : 0;
     main.value = state.beam==='high' ? (bike?84:145) : 0;

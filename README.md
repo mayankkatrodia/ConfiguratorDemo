@@ -1,6 +1,6 @@
 # Vehicle Configurator: WebGPU demo
 
-A real-time 3D configurator for a car, a motorcycle and a paint sample that runs in the browser. You can pick paint, finish, wheels and accessories, change the scene (Studio, Night, Open lot, Golden hour), see the price update as you go, and share your build as a link.
+A real-time 3D configurator for two cars, a motorcycle and a paint sample that runs in the browser. You can pick paint, finish, wheels and accessories, change the scene (Studio, Night, Open lot, Golden hour), see the price update as you go, and share your build as a link.
 
 **Live demo:** https://mayankkatrodia.github.io/ConfiguratorDemo/ (GitHub Pages; deployed on every push to `main`)
 
@@ -8,6 +8,7 @@ A real-time 3D configurator for a car, a motorcycle and a paint sample that runs
 
 ## Features
 
+- **Concept car.** The main showcase is the unbranded Khronos concept car, with opening doors, a full cabin, two-tone body and interior trim colours.
 - Customize the BMW M4 Competition or Ducati Panigale V4. Choose paint, finish, rims, brake details, window tint, BMW graphics or a Ducati windscreen. The colour samples reflect finish changes and are always lit by the neutral studio, so colours compare the same way in every scene.
 - **Paint sample.** A third option shows a sculpted paint speed shape with a headlamp light bar, low and high beams, front, side and rear indicators and a wrap-around brake light. Pick one of nine materials (metallic flake, pearl tri-coat, colour-shift, candy, crystal flake, carbon fibre, brushed aluminium, chrome, solid), any colour, and a coating (gloss clear, ceramic, matte film or none). See [Paint sample materials](#paint-sample-materials).
 - **Everything at the bottom.** The vehicle fills the screen. An icon dock above the camera bar switches the headlamps (off, DRL, low, high), left and right indicators, hazards and brake lights. **Options**, which carries the current paint colour, opens paint, wheels and accessories, and **Scene** opens environment, lights and render quality.
@@ -47,7 +48,7 @@ For a quick alignment check, open **Scene**, select **Night**, **Lights → High
 | Rendering | three.js r188 `WebGPURenderer` | WebGPU where available, automatic WebGL 2 fallback (force it with `?webgl`). |
 | Shaders | TSL (three.js node materials) | Shared materials, ground projection, reflection and atmosphere on both backends. |
 | Build | Vite 8 + TypeScript 7 | Fast dev server, small static output for GitHub Pages. |
-| Geometry | glTF + `EXT_meshopt_compression`, **lossless** | Full source detail, no simplification, original textures. Welding and meshopt stream coding take the M4 from 3.7 MB to 1.64 MB and the Panigale from 17.5 MB to 6.45 MB, both verified bit-exact. Decoded on a worker pool. |
+| Geometry | glTF + `EXT_meshopt_compression`, **lossless** | Full source detail, no simplification, original textures. Welding and meshopt stream coding take the M4 from 3.7 MB to 1.64 MB, the Panigale from 17.5 MB to 6.45 MB and the concept car from 11.2 MB to 8.1 MB, with every vertex verified bit-exact. Decoded on a worker pool. |
 | Threads | Web Workers | Mesh decode, HDR decode and HDR pixel work run off the main thread (see [Loading](#loading-and-threads)). |
 | Audio | Web Audio API | Sample-based engine: RPM crossfades, HRTF panning and convolution reverb per environment. |
 | Lighting | Poly Haven HDRIs (CC0) | 1K `.hdr` for lighting and reflections, 4K WebP panorama for what you see. |
@@ -98,7 +99,7 @@ The page stays responsive while assets arrive because the heavy CPU work is off 
 - **Idle prefetch:** once the first vehicle is on screen, `requestIdleCallback` warms the remaining models and every environment. Switching vehicle or scene afterwards skips the network and decode.
 - **Lazy audio:** engine clips are fetched and decoded only when you start the engine.
 
-The scene holds two vehicles, so it is plain three.js objects rather than an ECS. An entity-component system pays off with thousands of simulated entities. Here the bottlenecks were decode and parse, and those are what moved to workers.
+The scene shows one vehicle at a time, so it is plain three.js objects rather than an ECS. An entity-component system pays off with thousands of simulated entities. Here the bottlenecks were decode and parse, and those are what moved to workers.
 
 ### Engine sound
 
@@ -137,9 +138,9 @@ npm install
 npm run dev
 ```
 
-`npm run build` writes the static site to `dist/`. `npm run assets` rebuilds both models from `assets-src/` into `public/models/` and then runs `scripts/verify-lossless.mjs`. The verifier fails unless every vertex position, normal and UV, the triangle count, the material and node names and the texture bytes match the source exactly.
+`npm run build` writes the static site to `dist/`. `npm run assets` rebuilds the models from `assets-src/` into `public/models/` and then runs `scripts/verify-lossless.mjs`. The verifier fails unless every vertex position, normal and UV, the triangle count, the material and node names and the texture bytes match the source exactly.
 
-Why not KTX2 textures: the models carry only 54 KB (M4) and 113 KB (Panigale) of textures. Basis Universal would add a transcoder download and re-encode those textures lossily, so they ship as the original JPEG, PNG and WebP files.
+Why not KTX2 textures: the models carry little texture data: 54 KB (M4), 113 KB (Panigale) and 2.8 MB (concept car). Basis Universal would add a transcoder download and re-encode those textures lossily, so they ship as the original JPEG, PNG and WebP files.
 
 ## Project layout
 

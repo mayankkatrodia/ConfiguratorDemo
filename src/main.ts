@@ -64,7 +64,7 @@ function loadGLTF(url: string, onProgress?: (p: number) => void) {
 }
 
 type FinishMaterial = THREE.MeshPhysicalMaterial | THREE.MeshPhysicalNodeMaterial;
-type Loaded = { lamps:ReturnType<typeof fitLamps>; v: Vehicle; root: THREE.Group; surface: ReturnType<typeof automotivePaint>; mats: Map<string, FinishMaterial>; box: THREE.Box3; finishes?: Finishes };
+type Loaded = { lamps:ReturnType<typeof fitLamps>; v: Vehicle; root: THREE.Group; surface: ReturnType<typeof automotivePaint>; mats: Map<string, FinishMaterial>; box: THREE.Box3; finishes?: Finishes; swing: (open: number) => void };
 const loaded = new Map<string, Loaded>();
 
 async function prepare(v: Vehicle, onProgress?: (p: number) => void): Promise<Loaded> {
@@ -98,7 +98,7 @@ async function prepare(v: Vehicle, onProgress?: (p: number) => void): Promise<Lo
     m.castShadow = true;
     m.receiveShadow = true;
     const old = m.material as THREE.MeshStandardMaterial;
-    const key = v.split[m.name] ?? (['body_red_paint','body_red_paint.005','body_red_paint.001'].includes(old.name) ? 'paint' : old.name);
+    const key = v.split[m.name] ?? v.split[old.name] ?? (['body_red_paint','body_red_paint.005','body_red_paint.001'].includes(old.name) ? 'paint' : old.name);
     if (!mats.has(key)) {
       const rubber = key==='rubber_tyre' || key==='Meshesm8rim0011Mtl';
       const p = finishes ? old as FinishMaterial : key === 'paint' ? surface.paint : decals.includes(key) ? sharpDecal(old) :
@@ -110,7 +110,7 @@ async function prepare(v: Vehicle, onProgress?: (p: number) => void): Promise<Lo
       mats.set(key, p);
     }
     m.material = mats.get(key)!;
-    if (v.id!=='sample' && (key === 'screen' || key === 'Mesheswindows1Mtl')) {
+    if (v.id!=='sample' && ['screen','Mesheswindows1Mtl','Glass'].includes(key)) {
       configureGlass(m, m.material as THREE.MeshPhysicalMaterial, v.id);
     } else if (!m.material.transparent) m.layers.enable(geometryLayer);
   });
@@ -125,7 +125,16 @@ async function prepare(v: Vehicle, onProgress?: (p: number) => void): Promise<Lo
     root.add(radiator);
   }
   root.add(groundShadow(renderer, root, v.length));
-  const l = { v, root, surface, mats, box, lamps: fitLamps(root,v.id), finishes };
+  // Doors turn around the vertical through their own origin, which sits on the hinge.
+  const doors = Object.entries(v.doors ?? {}).map(([name, angle]) => {
+    const node = root.getObjectByName(name)!;
+    const axis = new THREE.Vector3(0, 1, 0).applyQuaternion(node.getWorldQuaternion(new THREE.Quaternion()).invert());
+    return { node, angle, axis, shut: node.quaternion.clone() };
+  });
+  const swing = (open: number) => {
+    for (const d of doors) d.node.quaternion.setFromAxisAngle(d.axis, d.angle * open).premultiply(d.shut);
+  };
+  const l = { v, root, surface, mats, box, lamps: fitLamps(root,v.id), finishes, swing };
   loaded.set(v.id, l);
   return l;
 }
@@ -166,16 +175,16 @@ function applyChoice(l: Loaded, g: Group, ch: Choice) {
 
 // ---------- state ----------
 type State = Record<string, Record<string, string>>;
-const state: State = { car: {}, bike: {}, sample: {} };
+const state: State = {};
 const defaults = (v: Vehicle): Record<string, string> =>
   Object.fromEntries(v.groups.map(g => [g.id, v.id === 'sample' && g.id === 'paint' ? 'black' : g.choices[0].id]));
 for (const v of Object.values(vehicles)) state[v.id] = defaults(v);
-const past: Record<Vehicle['id'], Record<string, string>[]> = { car: [], bike: [], sample: [] };
-let current: Vehicle = vehicles.car;
+const past: Record<Vehicle['id'], Record<string, string>[]> = { concept: [], car: [], bike: [], sample: [] };
+let current: Vehicle = vehicles.concept;
 let env = envs[0];
 let activeEnvironment = env;
 const lighting:Record<Vehicle['id'],Lighting> = {
-  sample:readLighting(new URLSearchParams(),true),
+  sample:readLighting(new URLSearchParams(),true), concept:readLighting(new URLSearchParams(),true),
   car:readLighting(new URLSearchParams(),false), bike:readLighting(new URLSearchParams(),true)
 };
 const scenes = new Map<string,Effects>(envs.map(e=>[e.id,sceneDefaults(e.id,light)]));
@@ -187,14 +196,16 @@ function applyScene() {
 }
 let blinkStart = 0;
 let illuminated = true;
+let doorsOpen = false, doorSwing = 0;
 
 // URL hash holds the full build, so a link reproduces it: #car&paint=blue&rims=black
 function readHash() {
   const p = new URLSearchParams(location.hash.slice(1));
-  const id = p.has('sample') ? 'sample' : p.has('bike') ? 'bike' : 'car';
+  const id = (['sample','bike','car'] as const).find(k => p.has(k)) ?? 'concept';
   const view = p.get('view');
   activeView = view && Object.hasOwn(vehicles[id].views,view) ? view : 'Front';
   lighting[id] = readLighting(p,id!=='car');
+  doorsOpen = p.get('doors')==='1';
   env = envs.find(e=>e.id===p.get('env')) ?? envs[0];
   const base = sceneDefaults(env.id,light);
   const flag=(name:string, fallback:boolean)=>p.has(name)?p.get(name)==='1':fallback;
@@ -224,6 +235,7 @@ function writeHash() {
   if (lamps.signal!=='off') p.set('signal',lamps.signal);
   if (lamps.brake) p.set('brake','1');
   if (lamps.reverse) p.set('reverse','1');
+  if (doorsOpen && current.doors) p.set('doors','1');
   p.set('glow',fx.bloom?'1':'0');
   if (fx.portrait) p.set('dof','1');
   if (!env.bg) p.set('polish',fx.polish?'1':'0');
@@ -243,6 +255,7 @@ const total = (v: Vehicle) => v.groups.reduce((s, g) => s + choiceOf(v, g).price
 // ---------- UI ----------
 const icons: Record<string, string> = {
   beam: '<svg viewBox="0 0 24 24"><path d="M11 5C6 5 3 8 3 12s3 7 8 7c1.6 0 2.5-3 2.5-7S12.6 5 11 5zM16.5 8H21M16.5 12H21M16.5 16H21"/></svg>',
+  doors: '<svg viewBox="0 0 24 24"><path d="M4 20V11l6-7h10v16zM4 11h16M15 15h2"/></svg>',
   left: '<svg viewBox="0 0 24 24"><path d="M3 12l7-7v4h10v6H10v4z"/></svg>',
   hazard: '<svg viewBox="0 0 24 24"><path d="M12 3l10 17H2zM12 9.5l4.6 8H7.4z"/></svg>',
   right: '<svg viewBox="0 0 24 24"><path d="M21 12l-7-7v4H4v6h10v4z"/></svg>',
@@ -309,6 +322,7 @@ $('#tabs').addEventListener('click', (e) => {
   $('#groups').scrollTop = 0;
   bFocus('[data-section="'+section+'"]');
   if (section==='Lights'||section==='Scene') return reframe();
+  if (section==='Interior') return goTo('Interior');
   goTo(section === 'Wheels' || (section === 'Accessories' && current.id === 'car') ? 'Side' : 'Front');
 });
 
@@ -506,10 +520,12 @@ function goTo(view: string, instant = false) {
   liftSubject(to, tTo, hiddenPart);
   controls.minDistance = view==='Detail' ? 0.55 : 1.2;
   activeView = view;
+  if (view==='Interior') { doorsOpen = true; renderDock(); }
   if (!instant) writeHash();
   dirty = true;
   flyTo(to, tTo, instant);
   document.querySelectorAll<HTMLButtonElement>('#views button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.view === view)));
+  $(`#views [data-view="${view}"]`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 }
 
 function flyTo(to: THREE.Vector3, tTo: THREE.Vector3, instant = false) {
@@ -565,6 +581,7 @@ async function show(v: Vehicle) {
   step('Compiling shaders…', 0.75);
   for (const o of loaded.values()) o.root.removeFromParent();
   scene.add(l.root);
+  l.swing(doorSwing = Number(doorsOpen)); // the animation may have run before the model arrived
   activeEnvironment=env;
   document.body.removeAttribute('aria-busy');
   applyScene();
@@ -649,6 +666,13 @@ function animate() {
     }
   }
   if (fly || colorTweens.size) dirty = true;
+  const swingTo = Number(doorsOpen);
+  if (doorSwing !== swingTo) {
+    const step = reduced.matches ? 1 : dt / 0.9;
+    doorSwing += THREE.MathUtils.clamp(swingTo - doorSwing, -step, step);
+    loaded.get(current.id)?.swing(THREE.MathUtils.smootherstep(doorSwing, 0, 1));
+    dirty = true;
+  }
   if (fly) {
     fly.t = Math.min(1, fly.t + dt / 0.9);
     const e = 1 - Math.pow(1 - fly.t, 3);
@@ -759,7 +783,7 @@ function updateLamps(l: Loaded) {
 
 function refreshControls() {
   renderDock();
-  if (section==='Lights') $('#groups').innerHTML = lightsPanel(current.id!=='car',lighting[current.id]);
+  if (section==='Lights') $('#groups').innerHTML = lightsPanel(current.id==='bike'||current.id==='sample',current.id==='car',lighting[current.id]);
   if (section==='Scene') $('#groups').innerHTML = scenePanel(env,fx,quality,backend);
 }
 // ---------- quick dock: lights, indicators and paint on the stage ----------
@@ -778,6 +802,7 @@ function renderDock() {
     button('hazard', 'Hazard', lamps.signal==='hazard', 'Hazard lights') +
     button('right', 'Right', lamps.signal==='right', 'Right indicator') +
     button('brake', 'Brake', lamps.brake, 'Brake lights') +
+    (current.doors ? button('doors', 'Doors', doorsOpen, doorsOpen ? 'Close the doors' : 'Open the doors') : '') +
     sheetButton('options', 'Options', `${current.id==='sample' ? 'Material, colour and coating' : 'Paint, wheels and accessories'}. Colour: ${colour.name}`, !inStudio()) +
     sheetButton('scene', 'Scene', 'Scene, lights and render quality', inStudio());
 }
@@ -796,7 +821,9 @@ $('#dock').addEventListener('click', e => {
     setSheet(other || !sheetOpen);
     return bFocus('#dock [data-dock="'+key+'"]');
   }
-  if (key==='beam') {
+  if (key==='doors') {
+    doorsOpen = !doorsOpen;
+  } else if (key==='beam') {
     lamps.beam = beams[(beams.indexOf(lamps.beam)+1) % beams.length];
     if (activeView==='Rear') goTo('Front');
   } else if (key==='brake') {

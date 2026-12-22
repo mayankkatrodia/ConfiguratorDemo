@@ -10,7 +10,7 @@ A real-time 3D configurator for two cars, a motorcycle and a paint sample that r
 
 - **Exterior and Interior.** One switch moves between walking around the car and sitting in it. Inside, the camera stays at the driver's eye point and dragging turns your head. The cabin has its own fill light and exposure, because very little scene light reaches it.
 - **Use the car itself.** Dots on the vehicle open and close each door, step the headlights through off, daytime, low and high beam, and press the brake. A dot shows only when you can see that part.
-- **Vehicles.** The unbranded Khronos concept car (opening doors, two-tone body), the BMW M4 Competition, the Ducati Panigale V4 (no cabin, so no Interior switch) and a paint sample.
+- **Vehicles.** The unbranded Khronos concept car (opening doors, two-tone body), the BMW M4 CSL (opening doors, full cabin, seat and accent colours), the Ducati Panigale V4 (no cabin, so no Interior switch) and a paint sample.
 - **Paint sample.** This shows a sculpted paint speed shape with a headlamp light bar, low and high beams, front, side and rear indicators and a wrap-around brake light. Pick one of nine materials (metallic flake, pearl tri-coat, colour-shift, candy, crystal flake, carbon fibre, brushed aluminium, chrome, solid), any colour, and a coating (gloss clear, ceramic, matte film or none). See [Paint sample materials](#paint-sample-materials).
 - **One menu.** The bar at the bottom lists what you can change: Paint, Wheels, Body, Seats, Lights and Scene. Each entry shows the current choice, opens one tray and points the camera at the right part. The tray never covers more than about half the stage, and the camera reframes above it.
 - **Technical settings stay out of the way.** Scene shows four places to choose from. Fog, exposure, lens effects and render quality sit behind **Advanced** in that tray.
@@ -50,7 +50,7 @@ For a quick alignment check, open **Scene** and select **Night**, then **Lights 
 | Rendering | three.js r188 `WebGPURenderer` | WebGPU where available, automatic WebGL 2 fallback (force it with `?webgl`). |
 | Shaders | TSL (three.js node materials) | Shared materials, ground projection, reflection and atmosphere on both backends. |
 | Build | Vite 8 + TypeScript 7 | Fast dev server, small static output for GitHub Pages. |
-| Geometry | glTF + `EXT_meshopt_compression`, **lossless** | Full source detail, no simplification, original textures. Welding and meshopt stream coding take the Panigale from 17.5 MB to 6.45 MB and the concept car from 11.2 MB to 8.1 MB, with every vertex verified bit-exact. Decoded on a worker pool. The M4 ships as the author's untouched 21.7 MB file. |
+| Geometry | glTF + `EXT_meshopt_compression`, **lossless** | Full source detail, no simplification, original textures. Welding and meshopt stream coding take the Panigale from 17.5 MB to 6.45 MB and the concept car from 11.2 MB to 8.1 MB, with every vertex verified bit-exact. Decoded on a worker pool. The M4 CSL ships as the untouched 18.7 MB download. |
 | Threads | Web Workers | Mesh decode, HDR decode and HDR pixel work run off the main thread (see [Loading](#loading-and-threads)). |
 | Audio | Web Audio API | Sample-based engine: RPM crossfades, HRTF panning and convolution reverb per environment. |
 | Lighting | Poly Haven HDRIs (CC0) | 1K `.hdr` for lighting and reflections, 4K WebP panorama for what you see. |
@@ -140,11 +140,11 @@ npm install
 npm run dev
 ```
 
-`npm run build` writes the static site to `dist/`. The M4 is not processed: `public/models/m4.glb` is the original file (SHA-256 `913ac951…b8fb`).
+`npm run build` writes the static site to `dist/`. The M4 is not processed: `public/models/m4-csl.glb` is the Sketchfab download, byte for byte (SHA-256 `f2bb4412…3bad`).
 
 `npm run assets` rebuilds the Panigale and concept car from `assets-src/` into `public/models/` and then runs `scripts/verify-lossless.mjs`. The verifier fails unless every vertex position, normal and UV, the triangle count, the material and node names and the texture bytes match the source exactly.
 
-Why not KTX2 textures: the models carry little texture data: 2.1 MB (M4), 113 KB (Panigale) and 2.8 MB (concept car). Basis Universal would add a transcoder download and re-encode those textures lossily, so they ship as the original JPEG, PNG and WebP files.
+Why not KTX2 textures: the models carry little texture data: 0.2 MB (M4 CSL), 113 KB (Panigale) and 2.8 MB (concept car). Basis Universal would add a transcoder download and re-encode those textures lossily, so they ship as the original JPEG, PNG and WebP files.
 
 ## Project layout
 

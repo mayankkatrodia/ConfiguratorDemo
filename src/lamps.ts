@@ -79,6 +79,7 @@ export function fitLamps(root: THREE.Group, kind: Vehicle['id']) {
       new THREE.Box3().setFromBufferAttribute(new THREE.Float32BufferAttribute(kept.flatMap(i=>[Math.abs(p.getX(i)),p.getY(i),p.getZ(i)]),3)).getCenter(centers.low);
       centers.high.copy(centers.low);
     }
+    return lamp;
   }
   if (kind === 'concept') {
     root.updateWorldMatrix(true,true);
@@ -89,6 +90,23 @@ export function fitLamps(root: THREE.Group, kind: Vehicle['id']) {
       lens(c,'BodyHeadlights',side,0.69);
     }
   }
+  // The M4 CSL has a mesh per lens and side. Its yellow daytime strips flash as indicators, as on the real car.
+  if (kind === 'car') {
+    root.updateWorldMatrix(true,true);
+    for (const [turn,end] of [['left','L'],['right','R']] as const) {
+      const front = `M4xNME_headlight_${end}_yellow_M4xNME_`, rear = `M4xNME_taillight_${end}_csl_M4xNME_`;
+      lens('running',front+'runningY_0');
+      lens('dipped',front+'fog_0');
+      lens('main',front+'highbeam_0');
+      lens(turn,front+'runningY_0');
+      root.getObjectByName('Door'+end)!.attach(lens(turn,`M4xNME_mirror_${end}_M4xNME_signal_${end}_0`)); // swings with the door
+      lens(turn,rear+'brake002_0');
+      lens('tail',rear+'taillight_top001_0');
+      lens('tail',rear+'LS8001_0');
+    }
+    lens('tail','M4xNME_tailgatelight_csl_M4xNME_taillight_top001_0');
+    lens('reverse','M4xNME_tailgatelight_csl_M4xNME_LS8001_0');
+  }
   // The speed shape models its own lenses; only wire them to their circuits.
   if (kind === 'sample') root.traverse(o => {
     const circuit = o.userData.lamp as Circuit | undefined;
@@ -98,23 +116,13 @@ export function fitLamps(root: THREE.Group, kind: Vehicle['id']) {
     if (center.x > 0 && (circuit === 'dipped' || circuit === 'main')) centers[circuit === 'dipped' ? 'low' : 'high'].copy(center);
   });
   // Looking forward along +Z, the driver's left is +X.
-  if (kind === 'car' || bike) for (const side of [1,-1]) {
+  if (bike) for (const side of [1,-1]) {
     const turn = side===1 ? 'left' : 'right';
-    if (bike) {
-      strip(turn,[93],side,false,[0.268,1.09],[0.341,1.105],0.005);
-      strip(turn,[9],side,true,[0.112,0.847],[0.154,0.846],0.006);
-      strip('running',[84],side,false,[0.052,0.724],[0.151,0.742],0.0028);
-      strip('dipped',[84],side,false,[0.076,0.71],[0.11,0.71],0.009);
-      strip('main',[84],side,false,[0.046,0.708],[0.064,0.71],0.009);
-    } else {
-      strip(turn,[13],side,false,[0.635,0.708],[0.81,0.726],0.009);
-      strip(turn,[11,6],side,false,[0.94,1.034],[1.032,1.045],0.006);
-      strip(turn,[13],side,true,[0.58,0.853],[0.794,0.888],0.009);
-      strip('dipped',[13],side,false,[0.665,0.679],[0.732,0.685],0.019);
-      strip('main',[13],side,false,[0.513,0.659],[0.57,0.663],0.018);
-      strip('reverse',[13],side,true,[0.425,0.867],[0.526,0.863],0.011);
-      strip('tail',[13],side,true,[0.426,0.898],[0.755,0.911],0.009);
-    }
+    strip(turn,[93],side,false,[0.268,1.09],[0.341,1.105],0.005);
+    strip(turn,[9],side,true,[0.112,0.847],[0.154,0.846],0.006);
+    strip('running',[84],side,false,[0.052,0.724],[0.151,0.742],0.0028);
+    strip('dipped',[84],side,false,[0.076,0.71],[0.11,0.71],0.009);
+    strip('main',[84],side,false,[0.046,0.708],[0.064,0.71],0.009);
   }
   if (bike) strip('tail',[10],1,true,[-0.041,0.847],[0.041,0.847],0.009);
   root.add(parts);
@@ -122,7 +130,8 @@ export function fitLamps(root: THREE.Group, kind: Vehicle['id']) {
   const white = new THREE.Color(0.78,0.9,1);
   const red = new THREE.Color(1,0.008,0.002);
   // Whole lenses instead of thin strips: at strip brightness red and amber would clip to white.
-  const tint = kind==='concept' ? 0.25 : 1;
+  const tint = kind==='concept' || kind==='car' ? 0.25 : 1;
+  const daytime = kind==='car' ? new THREE.Color(1,0.62,0.12) : white;
   function drive(key:Circuit, color:THREE.Color, level:number) {
     channels[key].visible = level>0;
     channels[key].color.copy(color).multiplyScalar(level);
@@ -133,7 +142,7 @@ export function fitLamps(root: THREE.Group, kind: Vehicle['id']) {
     const right = lit && (signal==='right' || signal==='hazard');
     drive('left',amber,left?13*tint:0);
     drive('right',amber,right?13*tint:0);
-    drive('running',white,beam==='off'?0:3);
+    drive('running',daytime,beam==='off'?0:3);
     drive('dipped',white,beam==='low'||beam==='high'?8:0);
     drive('main',white,beam==='high'?17:0);
     drive('tail',red,(brake?19:beam==='low'||beam==='high'?3:0)*tint);

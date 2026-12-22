@@ -11,8 +11,7 @@ export type Group = {
     | { kind: 'finish'; material: string }
     | { kind: 'glass'; material: string }
     | { kind: 'material' }
-    | { kind: 'coat' }
-    | { kind: 'accessory' };
+    | { kind: 'coat' };
   choices: Choice[];
 };
 
@@ -123,29 +122,48 @@ export const vehicles: Record<Vehicle['id'], Vehicle> = {
     specs:[['Body','Coupé'],['Doors','2'],['Length','4.36 m']]
   },
   car: {
-    id:'car', name:'M4 Competition', tagline:'BMW  /  G82 Coupé', basePrice:84200,
-    file:'models/m4.glb', yaw:0, length:4.79,
-    split:{Object_6:'paint',Object_7:'paint',Object_23:'paint',Object_33:'rims'},
-    tune:{
-      Meshespiggrill1Mtl:{color:'#42444b',metalness:0.45,roughness:0.39},
-      Meshesm8rim0011Mtl:{color:'#222326',roughness:0.8,metalness:0},
-      rims:{roughness:0.29,metalness:0.8}, Meshesheadlight51Mtl:{roughness:0.12},
-      Meshesblack161Mtl:{color:'#191a1e',roughness:0.42}, Meshesblack151Mtl:{roughness:0.45}, Mesheswhite41Mtl:{color:'#191a1e',roughness:0.5}
+    id:'car', name:'M4 CSL', tagline:'BMW  /  G82 Coupé', basePrice:139900,
+    file:'models/m4-csl.glb', yaw:0, length:4.79,
+    split:{
+      M4xNME_Paint:'paint', 'M4xNME_Paint2.002':'accent', 'M4xNME_Leather.002':'trim', 'Scene_-_Root.002':'rubber_tyre',
+      M4xNME_doorpanel_FL_M4xNME_Leather_0:'trim', M4xNME_doorpanel_FR_M4xNME_Leather_0:'trim', M4xNME_interior_csl_M4xNME_Black002_0:'lining',
+      ...Object.fromEntries(['','001','002','003'].map(n=>[`M4xNME_wheels_enkeif${n}_M4xNME_Black_0`,'rims'])),
+      ...Object.fromEntries(['windshield','backlight','sideglass_L','sideglass_R','doorglass_FL','doorglass_FR'].map(n=>[`M4xNME_${n}_M4xNME_GlassClear_0`,'Glass'])),
+      M4xNME_headlightglass_L_M4xNME_GlassClear_0:'lens', M4xNME_headlightglass_R_M4xNME_GlassClear_0:'lens'
     },
+    // The file gives almost every part a mirror-smooth metal surface; these are the real materials.
+    tune:{
+      rims:{roughness:0.29,metalness:0.8}, rubber_tyre:{color:'#1b1c20',roughness:0.82,metalness:0},
+      lining:{color:'#17181a',roughness:0.9,metalness:0}, trim:{roughness:0.55,metalness:0}, accent:{roughness:0.3,metalness:0,clearcoat:1},
+      M4xNME_Leather:{color:'#141517',roughness:0.6,metalness:0}, 'M4xNME_Leather.005':{color:'#141517',roughness:0.7,metalness:0},
+      M4xNME_Colorable1:{roughness:0.75,metalness:0}, 'M4xNME_Colorable1.002':{roughness:0.85,metalness:0}, 'M4xNME_Colorable1.005':{color:'#1f2023',roughness:0.75,metalness:0},
+      M4xNME_Black:{color:'#1a1b1e',roughness:0.42,metalness:0}, 'M4xNME_Black.002':{color:'#131417',roughness:0.36,metalness:0},
+      'M4xNME_Black.003':{roughness:0.2,metalness:0,clearcoat:1}, 'M4xNME_Black.005':{color:'#131417',roughness:0.5,metalness:0}, 'M4xNME_Black.006':{roughness:0.35,metalness:0},
+      M4xNME_Carbon1:{roughness:0.35,metalness:0,clearcoat:1}, 'M4xNME_Carbon1.001':{color:'#0d0e10',roughness:0.35,metalness:0,clearcoat:1},
+      'M4xNME_Carbon1.002':{color:'#0d0e10',roughness:0.35,metalness:0,clearcoat:1}, 'M4xNME_Carbon1.004':{roughness:0.35,metalness:0,clearcoat:1},
+      'M4xNME_silver.001':{color:'#c4c6c9',roughness:0.28}, 'M4xNME_silver.004':{color:'#a9abaf',roughness:0.32}, M4xNME_silver:{roughness:0.25,metalness:1,color:'#6d6f73'},
+      M4xNME_mechanical:{roughness:0.55}, M4xNME_EngineA:{color:'#202124'}, M4xNME_EngineB:{color:'#202124'}, M4xNME_Grille5:{color:'#16171a'},
+      'M4xNME_Grille3.003':{color:'#6d6f73',roughness:0.4}, 'M4xNME_Grille2.003':{roughness:0.5},
+      M4xNME_Buttons:{roughness:0.4}, 'M4xNME_Buttons2.001':{roughness:0.4}, 'M4xNME_Buttons.005':{roughness:0.4},
+      M4xNME_Lights:{roughness:0.2}, 'mirror.001':{metalness:1,roughness:0.02}, mirror:{roughness:0.02},
+      'amdb11_brake.002':{color:'#8b8d90',roughness:0.34,metalness:1}, 'amdb11_misc_chrome.002':{roughness:0.35}, 'amdb11_misc.002':{roughness:0.4},
+      'amdb11_caliper.002':{roughness:0.3,metalness:0,clearcoat:1}
+    },
+    doors:{DoorL:-1.05,DoorR:1.05},
     groups:[
       ...body(false),
-      {id:'glass',section:'Body',label:'Window tint',target:{kind:'glass',material:'Mesheswindows1Mtl'},choices:glass},
-      {id:'brakes',section:'Wheels',label:'Brake calipers',target:{kind:'color',material:'Caliper1Mtl'},
+      {id:'glass',section:'Body',label:'Window tint',target:{kind:'glass',material:'Glass'},choices:glass},
+      {id:'accent',section:'Body',label:'CSL accent lines',target:{kind:'color',material:'accent'},
+        choices:[swatch('red','Red','#a80d0d'),swatch('silver','Silver','#a4a7ab',650),swatch('black','Black','#101114',650)]},
+      {id:'brakes',section:'Wheels',label:'Brake calipers',target:{kind:'color',material:'amdb11_caliper.002'},
         choices:[swatch('red','Red','#c91818'),swatch('blue','Blue','#14419c',280),swatch('gold','Gold','#e3a534',460)]},
-      {id:'decals',section:'Body',label:'Motorsport graphics',target:{kind:'accessory'},
-        choices:[{id:'none',name:'No decals',price:0},{id:'race',name:'Tricolour kit',price:650}]},
-      {id:'trim',section:'Seats',label:'Seats & trim',target:{kind:'color',material:'Meshesblack151Mtl'},
-        choices:[swatch('graphite','Graphite','#3a3d43'),swatch('silver','Silver','#a4a7ab'),swatch('red','Red','#7f0f08',1400),swatch('cream','Cream','#cfc6b6',1400),swatch('tan','Tan','#8a5a33',1400)]}
+      {id:'trim',section:'Seats',label:'Seats & trim',target:{kind:'color',material:'trim'},
+        choices:[swatch('black','Black','#17181b'),swatch('red','Red','#7f0f08',1400),swatch('cream','Cream','#cfc6b6',1400),swatch('navy','Navy','#1b2b46',1400),swatch('tan','Tan','#8a5a33',1400)]}
     ],
-    reference:'https://www.bmw-m.com/en/topics/magazine-article-pool/bmw-m-performance-parts-bmw-m3-m4.html',
+    reference:'',
     views:{
       Front:{pos:[4.9,1.65,6],target:[0,0.61,0]}, Side:{pos:[8,1.25,0],target:[0,0.65,0]},
-      Rear:{pos:[-4.8,1.75,-6],target:[0,0.65,0]}, Interior:{pos:[0.36,1.12,-0.12],target:[0.3,0.95,1],inside:true},
+      Rear:{pos:[-4.8,1.75,-6],target:[0,0.65,0]}, Interior:{pos:[0.39,1.17,-0.2],target:[0.3,0.98,1],inside:true},
       Beam:{pos:[9.5,4.6,10],target:[0,0.38,2.8]}
     },
     specs:[['Engine','3.0 L I6'],['Body','Coupé'],['Gearbox','8-speed']]

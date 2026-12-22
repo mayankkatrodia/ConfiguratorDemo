@@ -52,6 +52,18 @@ export function alignRearWheel(src: THREE.Group) {
   src.updateMatrixWorld(true);
 }
 
+// The M4's door pieces all pivot at the car's centre. Gather each side around a hinge just behind the front wing.
+export function hangDoors(src: THREE.Group) {
+  for (const [name,end,side] of [['DoorL','L',1],['DoorR','R',-1]] as const) {
+    const door = new THREE.Group();
+    door.name = name;
+    door.position.copy(src.worldToLocal(new THREE.Vector3(side*0.85,0.6,0.79)));
+    src.add(door);
+    door.updateMatrixWorld(true);
+    for (const part of ['door_F'+end,'doorpanel_F'+end,'doorglass_F'+end,'mirror_'+end]) door.attach(src.getObjectByName('M4xNME_'+part)!);
+  }
+}
+
 // dispersion = 20 / Abbe number: soda-lime glass V≈58, polycarbonate V≈30.
 const carGlass = {ior:1.52, thickness:0.005, dispersion:20/58, label:'Glass'};
 export const optics = {

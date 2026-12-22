@@ -11,7 +11,7 @@
       // A plain visit picks up the build you left; a shared link always wins.
       if (!location.hash && localStorage.build) history.replaceState(null, "", localStorage.build);
       const query = new URLSearchParams(location.hash.slice(1));
-      for (const href of [query.has("sample") ? null : "models/" + (query.has("bike") ? "pan" : query.has("car") ? "m4" : "concept") + ".glb", "env/" + (["lot","sunset"].includes(query.get("env")) ? query.get("env") : "studio") + ".hdr"].filter(Boolean)) {
+      for (const href of [query.has("sample") ? null : "models/" + (query.has("bike") ? "pan" : query.has("car") ? "m4-csl" : "concept") + ".glb", "env/" + (["lot","sunset"].includes(query.get("env")) ? query.get("env") : "studio") + ".hdr"].filter(Boolean)) {
         const link = document.createElement("link");
         Object.assign(link, {rel:"preload", as:"fetch", crossOrigin:"anonymous", href});
         document.head.append(link);

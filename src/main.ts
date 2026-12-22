@@ -4,7 +4,7 @@ import { buildShape } from './shape';
 import { createFinishes, type Finishes, type FinishId } from './finishes';
 import { createSpill } from './spill';
 import { lightsPanel, scenePanel, sceneDefaults, type Effects, type Quality } from './light-panel';
-import { alignRearWheel, configureGlass, optics, sharpDecal } from './model';
+import { alignRearWheel, hangDoors, configureGlass, optics, sharpDecal } from './model';
 // Panigale's two-colour logo decals: tank wordmark and front badge.
 const decals = ['body_red_paint.004', 'body_red_paint.002'];
 import { createPipeline, geometryLayer } from './occlusion';
@@ -68,22 +68,6 @@ type FinishMaterial = THREE.MeshPhysicalMaterial | THREE.MeshPhysicalNodeMateria
 type Loaded = { lamps:ReturnType<typeof fitLamps>; v: Vehicle; root: THREE.Group; surface: ReturnType<typeof automotivePaint>; mats: Map<string, FinishMaterial>; box: THREE.Box3; finishes?: Finishes; swing: (door: number, open: number) => void; spots: Spot[] };
 const loaded = new Map<string, Loaded>();
 
-// The M4's author left the cover on top of the dash in the bodywork mesh; give those triangles the dash material.
-function dashCover(body: THREE.Mesh, dash: THREE.Material) {
-  const inDash = new THREE.Box3(new THREE.Vector3(-0.4, 0.9, 0.5), new THREE.Vector3(0.4, 1.05, 0.95));
-  const g = body.geometry, index = g.index!, p = new THREE.Vector3();
-  const paint: number[] = [], cover: number[] = [];
-  for (let i = 0; i < index.count; i += 3) {
-    const tri = [index.getX(i), index.getX(i + 1), index.getX(i + 2)];
-    const inside = tri.every(k => inDash.containsPoint(p.fromBufferAttribute(g.attributes.position, k).applyMatrix4(body.matrixWorld)));
-    (inside ? cover : paint).push(...tri);
-  }
-  g.setIndex([...paint, ...cover]);
-  g.addGroup(0, paint.length, 0);
-  g.addGroup(paint.length, cover.length, 1);
-  body.material = [body.material as THREE.Material, dash];
-}
-
 async function prepare(v: Vehicle, onProgress?: (p: number) => void): Promise<Loaded> {
   if (loaded.has(v.id)) return loaded.get(v.id)!;
   // The paint sample is generated, not downloaded; its finishes are complete node materials.
@@ -103,6 +87,7 @@ async function prepare(v: Vehicle, onProgress?: (p: number) => void): Promise<Lo
   src.position.sub(new THREE.Vector3(c.x, box.min.y, c.z));
   src.updateMatrixWorld(true);
   if (v.id === 'bike') alignRearWheel(src);
+  if (v.id === 'car') hangDoors(src);
 
   box = new THREE.Box3().setFromObject(src, true);
 
@@ -117,7 +102,7 @@ async function prepare(v: Vehicle, onProgress?: (p: number) => void): Promise<Lo
     const old = m.material as THREE.MeshStandardMaterial;
     const key = v.split[m.name] ?? v.split[old.name] ?? (['body_red_paint','body_red_paint.005','body_red_paint.001'].includes(old.name) ? 'paint' : old.name);
     if (!mats.has(key)) {
-      const rubber = key==='rubber_tyre' || key==='Meshesm8rim0011Mtl';
+      const rubber = key==='rubber_tyre';
       const p = finishes ? old as FinishMaterial : key === 'paint' ? surface.paint : decals.includes(key) ? sharpDecal(old) :
         (rubber || key==='rims') ? wheelSurface(rubber) : new THREE.MeshPhysicalMaterial();
       if (!finishes && key !== 'paint' && !decals.includes(key)) THREE.MeshStandardMaterial.prototype.copy.call(p, old);
@@ -127,21 +112,13 @@ async function prepare(v: Vehicle, onProgress?: (p: number) => void): Promise<Lo
       mats.set(key, p);
     }
     m.material = mats.get(key)!;
-    if (v.id!=='sample' && ['screen','Mesheswindows1Mtl','Glass'].includes(key)) {
+    if (v.id!=='sample' && ['screen','Glass','lens'].includes(key)) {
       configureGlass(m, m.material as THREE.MeshPhysicalMaterial, v.id);
     } else if (!m.material.transparent) m.layers.enable(geometryLayer);
   });
   // Full anisotropic filtering: decals and trim on curved panels are mostly seen at grazing angles.
   const anisotropy = renderer.getMaxAnisotropy();
   for (const mat of mats.values()) for (const t of Object.values(mat)) if ((t as THREE.Texture | null)?.isTexture) (t as THREE.Texture).anisotropy = anisotropy;
-  if (v.id === "car") {
-    // A dark radiator behind the open intake prevents the bright floor showing through.
-    const radiator = new THREE.Mesh(new THREE.BoxGeometry(1.46,0.52,0.1),
-      new THREE.MeshStandardMaterial({color:0x090b0f,roughness:0.95}));
-    radiator.position.set(0,0.42,1.99);
-    root.add(radiator);
-    dashCover(root.getObjectByName('Object_6') as THREE.Mesh, mats.get('Meshespillars1Mtl')!);
-  }
   root.add(groundShadow(renderer, root, v.length));
   // Doors turn around the vertical through their own origin, which sits on the hinge.
   const doors = Object.entries(v.doors ?? {}).map(([name, angle]) => {
@@ -174,12 +151,6 @@ function applyChoice(l: Loaded, g: Group, ch: Choice) {
     return;
   }
   if (t.kind === 'coat') return l.finishes!.setCoat(ch.id);
-  if (t.kind === 'accessory') {
-    const decals = l.mats.get('Mesheslivery1Mtl');
-    const panel = l.root.getObjectByName('Object_28') as THREE.Mesh;
-    panel.material = ch.id === 'race' ? decals! : l.mats.get('paint')!;
-    return;
-  }
   const m = l.mats.get(t.material);
   if (!m) return console.warn('material not found', t.material);
   if (t.kind === 'color') tweenColor(m.color, ch.swatch!);
@@ -804,9 +775,9 @@ function updateLamps(l: Loaded) {
   spill.update(l.v.id,env.id,state,flash,flash.centers);
   const beam = state.beam;
   for (const [key,m] of l.mats) {
-    const running = key==='Meshesled111Mtl' || key==='Material.037';
+    const running = key==='Material.037';
     const projector = key==='Material.027';
-    const rear = key==='Meshesredlight1Mtl' || key==='Material.033';
+    const rear = key==='Material.033';
     if (!running && !projector && !rear) continue;
     m.emissive.set(rear ? 0xff0a02 : 0xd6edff);
     const on = beam==='low'||beam==='high';

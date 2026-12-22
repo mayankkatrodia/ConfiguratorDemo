@@ -18,7 +18,7 @@ const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies(
 // Materials are never merged: the app targets them by name (rotor, running lights...).
 const lossless = () => [prune(), dedup({ propertyTypes: [PropertyType.ACCESSOR, PropertyType.MESH, PropertyType.TEXTURE] }), weld(), resample()];
 
-// The BMW M4 is not here on purpose: public/models/m4.glb is the author's file, byte for byte.
+// The BMW M4 is not here on purpose: public/models/m4-csl.glb is the Sketchfab download, byte for byte.
 
 // Ducati Panigale (Draco, already quantized, decoded here to floats) and Khronos concept car (floats).
 // Floats are kept bit-exact; meshopt's unfiltered stream coding plus welding does the compression.

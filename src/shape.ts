@@ -31,82 +31,112 @@ function frame(E: number, X: number) {
   return { p, n: dE.cross(dX).normalize() };
 }
 
-/** Grid in (s, t) ∈ [-1, 1]², packed towards the rim where the cap turns vertical. */
-function grid(rows: number, cols: number, at: (s: number, t: number, out: THREE.Vector3) => void) {
-  const pos = new Float32Array((rows + 1) * (cols + 1) * 3), uvs = new Float32Array((rows + 1) * (cols + 1) * 2);
-  const p = new THREE.Vector3(), q = new THREE.Vector3();
-  const along = new Float32Array(cols + 1);
-  for (let i = 0; i <= rows; i++) {
-    let around = 0;
-    for (let j = 0; j <= cols; j++) {
-      const k = i * (cols + 1) + j;
-      at(i / rows, j / cols, p);
-      p.toArray(pos, k * 3);
-      if (j) around += p.distanceTo(q.fromArray(pos, (k - 1) * 3));
-      if (i) along[j] += p.distanceTo(q.fromArray(pos, (k - cols - 1) * 3));
-      uvs[k * 2] = along[j];
-      uvs[k * 2 + 1] = around;
-    }
-  }
-  const index: number[] = [];
-  for (let i = 0; i < rows; i++) for (let j = 0; j < cols; j++) {
-    const a = i * (cols + 1) + j, b = a + cols + 1;
-    index.push(a, b, a + 1, b, b + 1, a + 1);
-  }
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  geometry.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
-  geometry.setIndex(index);
-  geometry.computeVertexNormals();
-  // Tangents follow the rows (the length), so brushing and the carbon warp run nose to tail.
-  const normal = geometry.getAttribute('normal');
-  const tangents = new Float32Array((rows + 1) * (cols + 1) * 4);
-  const n = new THREE.Vector3(), t = new THREE.Vector3();
-  for (let i = 0; i <= rows; i++) for (let j = 0; j <= cols; j++) {
-    const k = i * (cols + 1) + j;
-    t.fromArray(pos, (Math.min(i + 1, rows) * (cols + 1) + j) * 3).sub(q.fromArray(pos, (Math.max(i - 1, 0) * (cols + 1) + j) * 3));
-    n.fromBufferAttribute(normal, k);
-    t.addScaledVector(n, -n.dot(t));
-    if (t.lengthSq() < 1e-12) t.set(0, 0, 1);
-    t.normalize().toArray(tangents, k * 4);
-    tangents[k * 4 + 3] = 1;
-  }
-  geometry.setAttribute('tangent', new THREE.BufferAttribute(tangents, 4));
-  return geometry;
-}
-
-const pack = (t: number) => Math.sin(Math.PI / 2 * (2 * t - 1));
-
-/** Below the widest edge: a quarter ellipse from the vertical side (f = 0) in to the floor (f = 1). */
-function fold(E: number, side: number, f: number, out = new THREE.Vector3()) {
-  const X = across(E), e = 1e-3, lobe = lobes(E);
+/** Below the widest edge: a quarter ellipse from the vertical side at rim point (E, X), f = 0, in to the floor, f = 1. */
+function fold(E: number, X: number, f: number, out = new THREE.Vector3()) {
+  const e = 1e-3, lobe = lobes(E), slope = (v: number) => Math.sign(v) * Math.pow(Math.abs(v), plan - 1);
   // Outward direction in plan, from the gradient of the footprint's implicit equation.
-  const nx = side * Math.pow(X, plan - 1) / (halfWidth * lobe);
-  const nz = (Math.sign(E) * Math.pow(Math.abs(E), plan - 1) - Math.pow(X, plan) * (lobes(E + e) - lobes(E - e)) / (2 * e * lobe)) / halfLength;
+  const nx = slope(X) / (halfWidth * lobe);
+  const nz = (slope(E) - Math.pow(Math.abs(X), plan) * (lobes(E + e) - lobes(E - e)) / (2 * e * lobe)) / halfLength;
   const inset = tuck * (1 - Math.cos(f * Math.PI / 2)) / Math.hypot(nx, nz);
-  point(E, side * X, out);
+  point(E, X, out);
   return out.set(out.x - nx * inset, wall * (1 - Math.sin(f * Math.PI / 2)), out.z - nz * inset);
 }
 
-/** One skin from the floor on the right, over the top, to the floor on the left: no seam at the widest edge. */
+// The skin is a disc: rings from the middle of the top, over the widest edge and in to the floor. Nothing
+// converges at the nose or tail, and there is no seam.
+const spokes = 480, over = 130, rings = 160;
+function skin(ring: number, spoke: number, out = new THREE.Vector3()) {
+  const a = spoke / spokes * Math.PI * 2, c = Math.cos(a), s = Math.sin(a);
+  const rim = Math.pow(Math.pow(Math.abs(c), plan) + Math.pow(Math.abs(s), plan), -1 / plan), E = c * rim, X = s * rim;
+  if (ring > over) return fold(E, X, (ring - over) / (rings - over), out);
+  const d = Math.sin(ring / over * Math.PI / 2);
+  return point(E * d, X * d, out);
+}
+
+/**
+ * UVs in metres (u along the length), as if the skin were cloth pressed flat: a coarse net starts as rings at their
+ * true distance from the middle, then relaxes until every patch is as near its real size and shape as possible.
+ */
+function flatten() {
+  const step = 5, R = rings / step, S = spokes / step;
+  const at = (r: number, s: number) => r ? 1 + (r - 1) * S + (s + S) % S : 0;
+  const count = 1 + R * S, flat = new Float64Array(count * 2), solid = [skin(0, 0)];
+  for (let r = 1; r <= R; r++) for (let s = 0; s < S; s++) solid.push(skin(r * step, s * step));
+  for (let s = 0; s < S; s++) {
+    const way = skin(over, s * step), length = Math.hypot(way.x, way.z);
+    let distance = 0;
+    for (let r = 1; r <= R; r++) {
+      distance += solid[at(r, s)].distanceTo(solid[at(r - 1, s)]);
+      flat.set([way.z / length * distance, way.x / length * distance], at(r, s) * 2);
+    }
+  }
+  // As-rigid-as-possible (Liu et al. 2008): turn each real triangle to match its flat one, then move the corners to agree.
+  type Edge = [a: number, b: number, x: number, y: number, weight: number];
+  const patches: Edge[][] = [];
+  const patch = (...corner: number[]) => {
+    const [p, q, o] = corner.map(i => solid[i]), side = q.clone().sub(p), far = o.clone().sub(p);
+    const w = side.length(), x = far.dot(side) / w, y = Math.sqrt(Math.max(far.lengthSq() - x * x, 1e-12));
+    const rest = [[0, 0], [w, 0], [x, y]];
+    patches.push([0, 1, 2].map(k => {
+      const [a, b, c] = [rest[k], rest[(k + 1) % 3], rest[(k + 2) % 3]];
+      const cot = ((a[0] - c[0]) * (b[0] - c[0]) + (a[1] - c[1]) * (b[1] - c[1])) / (w * y);
+      return [corner[k] * 2, corner[(k + 1) % 3] * 2, b[0] - a[0], b[1] - a[1], Math.max(cot, 0.02)];
+    }));
+  };
+  for (let r = 1; r <= R; r++) for (let s = 0; s < S; s++) {
+    patch(at(r - 1, s), at(r, s), at(r, s + 1));
+    if (r > 1) patch(at(r - 1, s), at(r, s + 1), at(r - 1, s + 1));
+  }
+  const sum = new Float64Array(count * 2), weight = new Float64Array(count * 2);
+  for (let i = 0; i < 100; i++) {
+    sum.fill(0); weight.fill(0);
+    for (const edges of patches) {
+      let c = 0, d = 0;
+      for (const [a, b, x, y, w] of edges) {
+        const u = flat[b] - flat[a], v = flat[b + 1] - flat[a + 1];
+        c += w * (u * x + v * y); d += w * (v * x - u * y);
+      }
+      const size = Math.hypot(c, d) || 1; c /= size; d /= size;
+      for (const [a, b, x, y, w] of edges) {
+        const u = c * x - d * y, v = d * x + c * y;
+        sum[a] += w * (flat[b] - u); sum[a + 1] += w * (flat[b + 1] - v); weight[a] += w;
+        sum[b] += w * (flat[a] + u); sum[b + 1] += w * (flat[a + 1] + v); weight[b] += w;
+      }
+    }
+    for (let k = 2; k < sum.length; k++) flat[k] += 0.9 * (sum[k] / weight[k - k % 2] - flat[k]);
+  }
+  // Smooth (Catmull-Rom) lookup between the net's knots; past the middle it continues on the opposite spoke.
+  const knot = (r: number, s: number, k: number): number =>
+    r < 0 ? knot(-r, s + S / 2, k) : r > R ? 2 * knot(R, s, k) - knot(2 * R - r, s, k) : flat[at(r, s % S) * 2 + k];
+  const spline = (p: number[], t: number) => p[1] + 0.5 * t * (p[2] - p[0] + t * (2 * p[0] - 5 * p[1] + 4 * p[2] - p[3] + t * (3 * (p[1] - p[2]) + p[3] - p[0])));
+  return (ring: number, spoke: number) => [0, 1].map(k => {
+    const r = Math.floor(ring / step), s = Math.floor(spoke / step);
+    return spline([-1, 0, 1, 2].map(i => spline([-1, 0, 1, 2].map(j => knot(r + i, s + j, k)), spoke / step - s)), ring / step - r);
+  });
+}
+
 function body(material: THREE.Material) {
-  const under = 24, over = 180, cols = over + 2 * under;
-  const mesh = new THREE.Mesh(grid(260, cols, (s, t, out) => {
-    const E = pack(s), c = Math.round(t * cols) - under;
-    if (c < 0) fold(E, -1, -c / under, out);
-    else if (c > over) fold(E, 1, (c - over) / under, out);
-    else point(E, pack(c / over) * across(E), out);
-  }), material);
+  const flat = flatten(), pos: number[] = [], uvs: number[] = [], index: number[] = [];
+  const at = (ring: number, spoke: number) => ring ? 1 + (ring - 1) * spokes + spoke % spokes : 0;
+  for (let ring = 0; ring <= rings; ring++) for (let spoke = 0; spoke < (ring ? spokes : 1); spoke++) {
+    pos.push(...skin(ring, spoke).toArray());
+    uvs.push(...flat(ring, spoke));
+    if (ring) index.push(at(ring - 1, spoke), at(ring, spoke), at(ring, spoke + 1));
+    if (ring > 1) index.push(at(ring - 1, spoke), at(ring, spoke + 1), at(ring - 1, spoke + 1));
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geometry.setIndex(index);
+  geometry.computeVertexNormals();
+  geometry.computeTangents(); // along u, so brushing and the carbon warp run nose to tail
+  const mesh = new THREE.Mesh(geometry, material);
   mesh.name = 'Shape body';
   return mesh;
 }
 
 function underside() {
-  const outline = new THREE.Shape(), p = new THREE.Vector3();
-  for (const side of [-1, 1]) for (let i = 0; i <= 160; i++) {
-    fold(pack((side < 0 ? i : 160 - i) / 160), side, 1, p);
-    side < 0 && !i ? outline.moveTo(p.x, p.z) : outline.lineTo(p.x, p.z);
-  }
+  const outline = new THREE.Shape(Array.from({ length: spokes / 2 }, (_, i) => { const p = skin(rings, i * 2); return new THREE.Vector2(p.x, p.z); }));
   const geometry = new THREE.ShapeGeometry(outline, 1).rotateX(Math.PI / 2);
   const mesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ name: 'underside', color: 0x08090b, roughness: 0.8 }));
   mesh.position.y = 0.001;

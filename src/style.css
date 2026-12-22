@@ -5,15 +5,15 @@ button {font:inherit;font-weight:600;color:inherit;background:none;border:0;curs
 button:hover {background:#eceef1}
 button:active {transform:scale(.97)}
 :focus-visible {outline:3px solid #3381e9;outline-offset:2px}
-.top,.actions,.brand,.segmented,.views,.envs,.price {display:flex;align-items:center}
+.top,.actions,.brand,.segmented,.views {display:flex;align-items:center}
 .top {grid-column:1/-1;padding:0 2.2vw;justify-content:space-between;border-bottom:1px solid var(--line);position:relative}
 .brand {font-size:21px;font-weight:900;font-style:italic;letter-spacing:1px}
 .brand i {width:29px;height:20px;transform:skew(-26deg);background:linear-gradient(90deg,#dd3024 22%,transparent 22% 32%,#dd3024 32% 55%,transparent 55% 65%,#dd3024 65%);margin:0 12px 0 4px}
 .brand em {font-size:15px;letter-spacing:0;font-weight:450;font-style:normal;border-left:1px solid #ccc;padding-left:14px;margin-left:14px}
-.badge {display:none}
-.segmented,.views,.envs {border-radius:32px;padding:4px;background:#f1f2f4}
+
+.segmented,.views {border-radius:32px;padding:4px;background:#f1f2f4}
 .segmented {position:absolute;left:50%;transform:translateX(-50%)}
-.segmented button,.views button,.envs button {font-size:13px;min-height:36px;border-radius:28px;padding:0 18px;color:#515660}
+.segmented button,.views button {font-size:13px;min-height:36px;border-radius:28px;padding:0 18px;color:#515660}
 .segmented button {min-width:94px}
 .actions {gap:6px}
 .icon {display:flex;align-items:center;justify-content:center;gap:9px;height:40px;min-width:40px;border-radius:24px;font-size:13px}
@@ -22,11 +22,10 @@ svg {width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;strok
 .top [aria-pressed=true],.stage [aria-pressed=true] {background:var(--ink);color:white}
 .stage {position:relative;min-height:0;overflow:hidden;background:#dddfe2}
 #scene {display:block;width:100%;height:100%;touch-action:none}
-.views,.envs,.hint {position:absolute;left:50%;transform:translateX(-50%);white-space:nowrap}
-.views,.envs {background:#ffffffed;box-shadow:0 3px 16px #161b2512}
+.views {position:absolute;left:50%;transform:translateX(-50%);white-space:nowrap}
+.views {background:#ffffffed;box-shadow:0 3px 16px #161b2512}
 .views {bottom:4%}
-.envs {top:4%}
-.hint {bottom:calc(4% + 56px);font-size:12px;background:#ffffffbd;padding:4px 12px;border-radius:15px;color:#404450;pointer-events:none}
+
 .loader {display:none;position:absolute;inset:0;align-items:center;justify-content:center;flex-direction:column;background:#e3e5e8}
 .loader.on {display:flex}
 .track {height:3px;width:190px;background:#c5c8cb;position:relative;overflow:hidden}
@@ -36,14 +35,8 @@ svg {width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;strok
 @media (prefers-reduced-motion: reduce) {.track.working::after{animation:none;opacity:.5;width:100%}}
 #bar {height:100%;background:var(--accent);transform-origin:left;transform:scaleX(0)}
 .panel {--pad:clamp(20px,2vw,34px);display:flex;flex-direction:column;min-height:0;background:white;box-shadow:-6px 0 30px #1111;z-index:1}
-.intro {padding:clamp(18px,3.6vh,42px) var(--pad) 0}
-#tagline,.label {margin:0;text-transform:uppercase;color:var(--muted);font-weight:650;font-size:11px;letter-spacing:1.4px}
-#tagline {color:var(--accent)}
-h1 {font-size:clamp(28px,2.55vw,40px);letter-spacing:-.05em;margin:3px 0 16px;line-height:1.2}
-.specs {display:flex;margin:0 0 15px}
-.specs div {flex:1}
-.specs div+div {padding-left:16px;border-left:1px solid var(--line)}
-dt,small,.monthly,.credits {color:var(--muted);font-size:12px;font-weight:400}
+
+dt,small {color:var(--muted);font-size:12px;font-weight:400}
 dd {margin:2px 0 0;font-weight:600}
 .tabs {display:flex;justify-content:space-between;margin:0 var(--pad);border-bottom:1px solid var(--line)}
 .tabs button {color:var(--muted);padding:14px 3px;border-bottom:3px solid transparent;font-size:14px}
@@ -63,12 +56,10 @@ legend span {float:right;font-size:13px;color:var(--muted);font-weight:450}
 .pills [aria-pressed=true] {border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink);background:#f6f7f8}
 small {display:block;margin-top:4px}
 .reference {color:var(--ink);font-size:14px;display:block;padding-bottom:20px}
-.price {border-top:1px solid var(--line);justify-content:space-between;padding:18px var(--pad) 10px}
-.total {font-size:26px;font-weight:700;letter-spacing:-1px}
+
 .primary {background:var(--accent);color:white;padding:15px 24px;border-radius:12px}
 .primary:hover {background:#b02117}
-.credits {margin:0;padding:0 var(--pad) 14px;font-size:11px}
-.credits a {color:inherit}
+
 .toast {z-index:3}
 /* summary */
 dialog { border: 0; border-radius: 16px; padding: 1.75rem; width: min(520px, 92vw); color: var(--ink); background: var(--panel); }
@@ -89,44 +80,36 @@ dialog .row { margin-top: 1.25rem; text-align: right; }
 }
 .toast.on { opacity: 1; transform: translate(-50%, 0); }
 
-
-@media(max-height:740px){.specs{display:none}.intro{padding-top:14px}h1{margin-bottom:3px}.group{margin-top:16px;padding-bottom:16px}}
+@media(max-height:740px){.group{margin-top:16px;padding-bottom:16px}}
 @media(max-width:820px) and (orientation:portrait), (max-width:650px) {
  body {grid-template:56px 42dvh minmax(0,1fr)/100%}
- .brand {font-size:0}.brand em,#share span,.specs,.hint,.monthly {display:none}
+ .brand {font-size:0}.brand em,#share span{display:none}
  .segmented {left:15%;transform:none}
- .segmented button,.views button,.envs button {font-size:12px;min-width:0;padding:0 12px;min-height:32px}
- .actions {gap:0}#share,.icon {min-width:36px;padding:0;border:0}
- .envs {top:10px}.views {bottom:10px}
- .intro {display:flex;align-items:center;justify-content:space-between;padding-top:10px;flex-direction:row-reverse}
- h1 {font-size:21px;margin:0}#tagline {font-size:9px;letter-spacing:.5px}
+ .segmented button,.views button {font-size:12px;min-width:0;padding:0 12px;min-height:32px}
+ .actions {gap:0}#share,.icon {min-width:36px;padding:0;border:0}.views {bottom:10px}
  .tabs button {padding:10px 5px}
- .group {margin-top:16px;padding-bottom:16px}
- .price {padding:9px var(--pad)}.total {font-size:21px}.primary {padding:12px 20px}
- .credits {padding-bottom:max(6px,env(safe-area-inset-bottom));font-size:10px}
+ .group {margin-top:16px;padding-bottom:16px}.primary {padding:12px 20px}
+
 }
-@media(max-width:360px){.brand,#tagline{display:none}.segmented{left:6px}.actions{margin-left:auto}.swatches{gap:7px}.intro{justify-content:start}}
+@media(max-width:360px){.brand{display:none}.segmented{left:6px}.actions{margin-left:auto}.swatches{gap:7px}}
 @media(max-height:540px){
  body {grid-template:48px minmax(0,1fr)/minmax(0,1fr) min(49vw,350px)}
- .hint,.brand em,#tagline,.specs,.monthly {display:none}
- .panel{--pad:14px}.intro{padding-top:6px}h1{font-size:18px}
- .tabs button,.views button,.envs button{font-size:12px;padding:6px;min-height:30px}
- .price {padding:5px var(--pad)}.total{font-size:18px}.primary{padding:9px}
- .credits{font-size:10px;padding-bottom:4px}
+.brand em {display:none}
+ .panel{--pad:14px}
+ .tabs button,.views button{font-size:12px;padding:6px;min-height:30px}.primary{padding:9px}
+
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
-.badge {display:block;position:absolute;bottom:4%;left:3%;font-size:11px;font-weight:600;color:#404653;background:#ffffffd9;padding:5px 10px;border-radius:14px}
-.badge::before {content:'';display:inline-block;width:6px;height:6px;border-radius:50%;margin-right:5px;background:#138764;vertical-align:2px}
-@media(max-width:970px){.badge{bottom:5px;left:5px;font-size:9px;padding:3px 5px}.badge::before{display:none}.views{bottom:22px}}
-@media(max-width:480px){.brand{display:none}.segmented{left:8px}.actions{margin-left:auto}.views{bottom:9px}.badge{writing-mode:vertical-rl;bottom:10px}.segmented button{padding:0 10px}}
+
+@media(max-width:970px){.views{bottom:22px}}
+@media(max-width:480px){.brand{display:none}.segmented{left:8px}.actions{margin-left:auto}.views{bottom:9px}.segmented button{padding:0 10px}}
 @media(max-width:800px){.brand em,#share span{display:none}.actions{gap:0}.icon,#share{padding:0;width:36px;border:0}}
 @media(max-width:620px){.brand{display:none}.segmented{left:6px;transform:none}.actions{margin-left:auto}}
 @media(max-width:355px){.segmented button{padding:0 5px}.icon,#share{min-width:32px;width:32px}}
-@media(min-height:741px) and (max-height:840px){.group{margin-top:17px;padding-bottom:17px}.intro{padding-top:22px}}
-.badge {display:flex;align-items:center;gap:5px;writing-mode:horizontal-tb;padding:4px 8px}
-.badge select {font:inherit;color:inherit;background:none;border:none;border-left:1px solid #aaa;padding:4px;cursor:pointer}
+@media(min-height:741px) and (max-height:840px){.group{margin-top:17px;padding-bottom:17px}}
+
 .optics {margin-top:10px}
-@media(max-width:1110px) {.badge{bottom:6px;left:8px;font-size:10px;padding:1px 5px}.views{bottom:35px}}
+@media(max-width:1110px) {.views{bottom:35px}}
 @media(max-width:820px) {.views{bottom:32px}}
 /* Live material samples */
 .group-paint .swatches {display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:clamp(7px,.76vw,12px)}
@@ -148,13 +131,11 @@ dialog .row { margin-top: 1.25rem; text-align: right; }
  .group {margin-top:13px;padding-bottom:13px}
  legend {margin-bottom:12px}
 }
-@media(max-width:1110px){.hint{bottom:88px}}
-@media(max-width:970px){.hint{display:none}}
 @media(max-width:380px){.segmented button{padding:0 6px}.icon,#share{min-width:32px;width:32px}}
 @media(max-width:355px){.segmented button{font-size:11px;padding:0 4px}}
 .lights-panel .group {margin-top:16px;padding-bottom:16px}
 .lights-panel legend {margin-bottom:10px}
-.panel:has(.lights-panel) .specs {display:none}
+
 .fx-grid {display:grid;grid-template-columns:1fr 1fr;column-gap:16px}
 .fx-grid button {text-align:left;gap:4px}
 .modes,.toggle-row {display:flex;gap:6px}
@@ -173,12 +154,12 @@ dialog .row { margin-top: 1.25rem; text-align: right; }
 .ev input {min-width:0;flex:1;margin:0 16px;accent-color:var(--ink)}
 .ev output {font-variant-numeric:tabular-nums;min-width:50px;text-align:right}
 #resetFx {float:right;font-size:12px;color:var(--muted);text-decoration:underline}
-@media(max-width:900px){.envs button{padding:0 11px}.tabs button{font-size:13px}}
-@media(max-width:390px),(max-height:540px){.envs button{padding:0 8px;font-size:11px}.tabs button{font-size:12px;padding-inline:1px}.modes button,.light-option{font-size:12px}}
+@media(max-width:900px){.tabs button{font-size:13px}}
+@media(max-width:390px),(max-height:540px){.tabs button{font-size:12px;padding-inline:1px}.modes button,.light-option{font-size:12px}}
 @media(max-width:820px){.lights-panel .group{margin-top:11px;padding-bottom:11px}.lights-panel .toggle-row{padding:4px 0}}
 @media(max-width:1200px){.views button{padding-inline:12px}}
-@media(max-width:440px),(max-height:540px){.views button{padding-inline:8px;font-size:11px}.views{bottom:35px}.badge{bottom:4px}}
-@media(max-width:760px) and (max-height:540px){.views button,.envs button{padding-inline:5px;font-size:10px}}
+@media(max-width:440px),(max-height:540px){.views button{padding-inline:8px;font-size:11px}.views{bottom:35px}}
+@media(max-width:760px) and (max-height:540px){.views button{padding-inline:5px;font-size:10px}}
 @media(max-width:380px){.views button{padding-inline:5px}}
 @media(min-width:1111px) and (max-width:1330px){.views button{padding-inline:10px}}
 
@@ -191,21 +172,17 @@ body[data-theme=night] {
 }
 body[data-theme=sunset] {--panel:#fffcf7;--glass:#fffcf7ee;--surface:#f4eee7;--line:#e8ddd0;--tint:#a94015}
 .top,.panel,dialog {background:var(--panel);color:var(--text)}
-button:hover,.segmented,.pills [aria-pressed=true],.group-finish [aria-pressed=true],.scene-strip {background:var(--surface)}
+button:hover,.segmented,.pills [aria-pressed=true],.group-finish [aria-pressed=true] {background:var(--surface)}
 .primary:hover {background:#b02117}
-.stage .views,.stage .envs,.stage .badge,.hint {background:var(--glass);color:var(--text);backdrop-filter:blur(16px)}
-.views,.envs {box-shadow:0 3px 18px #1112,inset 0 0 0 1px #ffffff21}
-.envs button {display:flex;align-items:center;gap:7px;padding-inline:15px}
-.envs svg {width:16px;height:16px}
-.segmented button,.views button,.envs button {color:var(--muted)}
+.stage .views {background:var(--glass);color:var(--text);backdrop-filter:blur(16px)}
+.views {box-shadow:0 3px 18px #1112,inset 0 0 0 1px #ffffff21}
+
+.segmented button,.views button {color:var(--muted)}
 .top [aria-pressed=true],.stage [aria-pressed=true],.modes [aria-pressed=true] {color:var(--selection);background:var(--active);border-color:var(--active)}
-#tagline,.tabs [aria-selected=true] {color:var(--tint)}
+.tabs [aria-selected=true] {color:var(--tint)}
 .tabs button {font-size:clamp(12px,1vw,14px);padding-inline:1px}
 .tabs [aria-selected=true] {border-color:currentColor}
-.panel:has(.scene-panel) .specs {display:none}
-.scene-strip {display:flex;gap:12px;align-items:center;padding:13px 15px;margin-top:16px;border-radius:14px}
-.scene-strip svg {width:24px;height:24px}
-.scene-strip small {margin:1px 0 0}
+
 #resetFx {margin-left:auto;padding:6px 0 6px 6px}
 .scene-panel legend {margin-bottom:5px}
 .scene-panel .group {margin-top:16px;padding-bottom:12px}
@@ -228,37 +205,32 @@ body[data-theme=night] .light-option[aria-pressed=false] i {background:#44536b}
 .swatches [aria-pressed=true] {box-shadow:0 0 0 3px var(--panel),0 0 0 5px var(--active)}
 .reference {color:inherit}
 @media(max-width:970px){
- .envs button {padding-inline:10px;gap:5px}
- .envs svg {width:14px;height:14px}
+
  .views button {padding-inline:8px}
 }
 @media(max-width:820px),(max-height:720px){
  .tabs button {font-size:12px}
- .scene-strip {padding:8px 12px;margin-top:10px}
+
  .scene-panel .group {margin-top:10px;padding-bottom:8px}
  .modes button {min-height:54px;gap:2px}
  .modes svg {width:18px;height:18px}
  .scene-panel .ev,.light-option {font-size:12px;min-height:36px}
 }
 @media(max-width:440px),(max-height:540px){
- .envs button {padding-inline:7px;font-size:11px;gap:4px}
  .views button {padding-inline:7px}
  .tabs button {font-size:clamp(10px,3.15vw,12px)}
 }
 @media(max-width:365px),(max-height:540px) and (max-width:730px){
- .envs svg {display:none}
  .views button {padding-inline:5px}
  .fx-grid {column-gap:8px}
  .tabs button {font-size:10px}
 }
-.envs[aria-busy] [aria-pressed=true] {cursor:progress;box-shadow:inset 0 -3px var(--accent)}
-@media(max-width:360px){.tabs button{font-size:11px}.scene-strip small{font-size:10px}}
+@media(max-width:360px){.tabs button{font-size:11px}}
 @media(max-height:540px) and (max-width:670px){
  .tabs button {padding-inline:0;font-size:10px}
  .panel {--pad:9px}
- .views button,.envs button {padding-inline:4px;font-size:10px}
- .scene-strip svg {display:none}
- .scene-strip {padding:5px 8px}
+ .views button {padding-inline:4px;font-size:10px}
+
 }
 
 /* ---- Vehicle first: the stage only holds camera controls; settings live in Studio ---- */
@@ -267,8 +239,7 @@ body[data-theme=night] .light-option[aria-pressed=false] i {background:#44536b}
 .views .sep {width:1px;height:20px;background:var(--line);margin:0 6px}
 #spin,#shot {display:grid;place-items:center;width:36px;min-height:36px;padding:0;border-radius:50%;color:var(--muted)}
 #spin svg,#shot svg {width:18px;height:18px}
-#studio {border:1px solid var(--line);padding:0 14px}
-#studio[aria-expanded=true] {background:var(--active);color:var(--selection);border-color:var(--active)}
+
 .top #sound[aria-pressed=true] {background:var(--accent);color:white}
 .rev {position:absolute;right:3%;bottom:4%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;width:92px;height:92px;border-radius:50%;
   background:var(--glass);color:var(--text);backdrop-filter:blur(16px);box-shadow:0 6px 24px #0003,inset 0 0 0 2px var(--accent);font-size:12px;
@@ -277,9 +248,7 @@ body[data-theme=night] .light-option[aria-pressed=false] i {background:#44536b}
 .rev kbd {font:600 10px system-ui;color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:0 4px}
 .rev.on,.rev:hover.on {background:var(--accent);color:white;transform:scale(.94);box-shadow:0 0 0 8px #d42c2133,0 0 40px #d42c2188}
 .rev.on kbd {color:white;border-color:#fff8}
-.close-studio {display:none;font-size:13px;color:var(--muted);padding:6px 10px 6px 0;margin-bottom:6px}
-body.studio .close-studio {display:inline-block}
-body.studio .specs {display:none}
+
 legend #resetFx {float:right;margin:0;padding:0;font-weight:450}
 .env-grid {display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .env-grid button {display:grid;grid-template-columns:24px 1fr;column-gap:10px;align-items:center;text-align:left;padding:11px 12px;border-radius:12px;border:1px solid var(--line)}
@@ -291,8 +260,7 @@ body[aria-busy] .env-grid [aria-pressed=true] {cursor:progress;box-shadow:inset 
 .quality button {padding:10px 2px}
 @media(max-width:820px) and (orientation:portrait), (max-width:650px) {
  body {grid-template:56px 54dvh minmax(0,1fr)/100%}
- #studio span {display:none}
- #studio {padding:0;border:0;width:36px}
+
  .rev {width:70px;height:70px;right:10px;bottom:56px;font-size:11px}
  .rev kbd {display:none}
  .env-grid button {padding:8px 9px}
@@ -300,11 +268,10 @@ body[aria-busy] .env-grid [aria-pressed=true] {cursor:progress;box-shadow:inset 
 }
 @media(max-height:540px){.rev{width:62px;height:62px;bottom:46px}.rev kbd{display:none}}
 body.studio .tabs {justify-content:flex-start;gap:28px}
-@media(max-width:820px) and (orientation:portrait), (max-width:650px) {body.studio #tagline {display:none}}
-body.sample :is(.price,.credits,.specs,#sound),body.sample:not(.studio) .tabs {display:none}
-@media(max-width:950px){.segmented button {min-width:0;padding-inline:10px}#studio span,#share span {display:none}}
+body.sample #sound,body.sample:not(.studio) .tabs {display:none}
+@media(max-width:950px){.segmented button {min-width:0;padding-inline:10px}#share span {display:none}}
 @media(max-width:480px){.segmented button{padding-inline:7px}}
-@media(max-width:365px){.segmented button{padding-inline:4px}#studio{min-width:29px;width:29px}}
+@media(max-width:365px){.segmented button{padding-inline:4px}}
 @media(max-width:820px) and (orientation:portrait), (max-width:650px) {
  body.sample:not(.studio) .groups {display:flex;flex-direction:column}
  body.sample .group {flex:none;margin-top:10px;padding-bottom:10px}
@@ -332,19 +299,83 @@ body.sample :is(.price,.credits,.specs,#sound),body.sample:not(.studio) .tabs {d
 @media (prefers-reduced-motion: reduce) {.dock svg {animation:none !important}}
 @media (max-width:480px),(max-height:540px) {.dock > button {min-width:46px;min-height:46px;padding:3px;font-size:10px}.dock svg{width:19px;height:19px}}
 
-/* All controls on the stage: the options panel is a sheet above the bottom dock */
+/* All controls on the stage: options open as a low tray above the dock, so the vehicle stays in view */
 body {grid-template:64px minmax(0,1fr)/100%}
-@media (max-width:650px),(max-height:540px),(max-width:820px) and (orientation:portrait) {body {grid-template:52px minmax(0,1fr)/100%}}
-.panel {--pad:20px;position:fixed;z-index:5;left:50%;transform:translateX(-50%);width:min(600px,96vw);display:none;border-radius:20px;background:var(--panel);box-shadow:0 12px 44px #0004,inset 0 0 0 1px var(--line);overflow:hidden}
+.build {position:absolute;top:16px;left:16px;padding:10px 14px;border-radius:16px;background:var(--glass);color:var(--text);backdrop-filter:blur(16px);box-shadow:0 3px 18px #1112,inset 0 0 0 1px #ffffff21}
+#tagline {margin:0;color:var(--tint);font-size:10px;font-weight:650;letter-spacing:1.2px;text-transform:uppercase}
+.build h1 {margin:1px 0 6px;font-size:19px;letter-spacing:-.03em;line-height:1.2}
+.build div {display:flex;gap:6px}
+.build button {display:flex;align-items:center;gap:8px;min-height:36px;padding:0 12px;border-radius:18px;background:var(--surface);font-size:13px}
+.build button[hidden] {display:none}
+.build button svg {width:17px;height:17px}
+.build #total {font-size:15px;font-variant-numeric:tabular-nums}
+.build #total:empty {display:none}
+.build #summaryBtn span {color:var(--muted)}
+.views {z-index:2}
+.hint {background:var(--glass);position:absolute;bottom:calc(100% + 78px);left:50%;transform:translateX(-50%);padding:5px 13px;border-radius:15px;font-size:12px;pointer-events:none;white-space:nowrap}
+body.sheet .hint {display:none}
+.panel {--pad:20px;position:fixed;z-index:5;left:50%;transform:translateX(-50%);width:min(1120px,96vw);display:none;border-radius:20px;box-shadow:0 12px 44px #0004,inset 0 0 0 1px var(--line);overflow:hidden}
 body.sheet .panel {display:flex}
-.panel .intro {position:relative;display:block;padding:14px 58px 0 var(--pad)}
-.panel h1 {font-size:22px;margin:2px 0 6px}
-.panel #tagline {display:block;font-size:10px}
-.panel .specs {display:none}
-.close-sheet {position:absolute;top:12px;right:14px;width:34px;height:34px;border-radius:50%;background:var(--surface);color:var(--text);font-size:14px}
-.panel .tabs {justify-content:flex-start;gap:24px}
-.panel .group {margin-top:14px;padding-bottom:14px}
-.panel .price {padding:10px var(--pad)}
-.panel .total {font-size:21px}
-.panel .primary {padding:11px 18px}
-.panel .credits {padding-bottom:10px}
+.sheet-head {flex:none;display:flex;align-items:center;gap:8px;padding:4px 10px 0 var(--pad);border-bottom:1px solid var(--line)}
+.panel .tabs {flex:1;justify-content:flex-start;gap:24px;margin:0;border:0}
+.panel .tabs button {font-size:14px;padding:11px 1px}
+#resetBuild {margin-left:auto;min-height:36px;padding:0 12px;border-radius:18px;font-size:13px;color:var(--muted)}
+body.studio #resetBuild {display:none}
+.close-sheet {flex:none;width:36px;height:36px;border-radius:50%;background:var(--surface);color:var(--text);font-size:14px}
+.groups:not(:has(.scene-panel,.lights-panel)),.scene-panel,.lights-panel {display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:28px}
+.panel .group {margin:14px 0;padding:0;border:0}
+.panel .toggle-row {flex-direction:column;gap:0;border:0;margin-top:8px}
+.panel .scene-link {align-self:center;margin-block:10px}
+.reference {align-self:center;padding:0}
+.panel .env-grid small {display:none}
+.panel .env-grid button {min-height:48px}
+.panel .quality small {font-size:11px}
+.dock .palette-label {display:flex;justify-content:space-between;margin:0;font-size:12px;color:var(--muted)}
+.palette-label b {color:var(--text)}
+#clean {display:grid;place-items:center;width:36px;min-height:36px;padding:0;border-radius:50%;color:var(--muted)}
+#clean svg {width:18px;height:18px}
+.exit-clean {display:none;position:absolute;top:16px;right:16px;width:44px;height:44px;border-radius:50%;background:var(--glass);color:var(--text)}
+body.clean {grid-template:0 minmax(0,1fr)/100%}
+body.clean :is(.top,.build,.views,.rev) {visibility:hidden}
+body.clean .exit-clean {display:block}
+dialog {max-height:94dvh;overflow:auto;padding:1.25rem 1.5rem}
+dialog td {padding:.25rem 0}
+dialog h2 {margin-bottom:.5rem}
+dialog .row {margin-top:.75rem}
+dialog img {display:block;width:100%;aspect-ratio:2.3;object-fit:cover;border-radius:12px;margin-bottom:14px}
+dialog .close {width:36px;height:36px;border-radius:50%;background:var(--surface);color:var(--text)}
+.specs {display:flex;gap:24px;margin:0 0 10px}
+dialog td button {color:var(--muted);font-size:13px;text-decoration:underline;min-height:32px}
+.credits {margin:14px 0 0;font-size:11px;color:var(--muted)}
+.credits a {color:inherit}
+@media (max-width:650px),(max-width:820px) and (orientation:portrait) {
+ body {grid-template:52px minmax(0,1fr)/100%}
+ .build {top:10px;left:10px;padding:8px 10px}
+ .build h1 {font-size:16px}
+ body.sheet .build {padding:4px}
+ body.sheet .build :is(p,h1) {display:none}
+ .dock {width:calc(100vw - 16px);max-width:440px}
+ .dock > button {flex:1;min-width:0}
+ .rev {bottom:calc(4% + 130px)}
+ .groups:not(:has(.scene-panel,.lights-panel)),.scene-panel,.lights-panel {display:block}
+ .panel .group + .group {border-top:1px solid var(--line);padding-top:12px}
+ .panel {--pad:16px}
+}
+@media (max-height:540px) {
+ body {grid-template:48px minmax(0,1fr)/100%}
+ .build {top:8px;left:8px;padding:6px 10px}
+ .build #tagline {display:none}
+ .build h1 {font-size:14px;margin-bottom:4px}
+ .panel .tabs button {padding:7px 1px}
+ .panel .group {margin:8px 0}
+ .panel legend {margin-bottom:6px}
+ body.sheet .views {visibility:hidden}
+ .panel .group-finish [data-chip] {width:28px;margin-bottom:3px}
+ .panel .pills button {padding-block:6px}
+ .panel .swatches button {flex-basis:36px}
+}
+/* Short and wide: dock and camera bar share one row */
+@media (max-height:540px) and (min-width:760px) {
+ .dock {position:static;transform:none;background:none;box-shadow:none;backdrop-filter:none;padding:0}
+ .hint {bottom:calc(100% + 8px)}
+}

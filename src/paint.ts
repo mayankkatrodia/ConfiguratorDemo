@@ -96,6 +96,7 @@ export function createPaintSamples(renderer: THREE.WebGPURenderer, world: THREE.
   camera.position.z = 2;
   const sphere = new THREE.SphereGeometry(0.101,48,32);
   const parts: Surface[] = [];
+  const spheres: THREE.Mesh[] = [];
   const strip = document.createElement('canvas');
   strip.height = size;
   let generation = 0;
@@ -129,13 +130,18 @@ export function createPaintSamples(renderer: THREE.WebGPURenderer, world: THREE.
       if (!parts[i]) {
         const surface = automotivePaint();
         const mesh = new THREE.Mesh(sphere,surface.paint);
-        mesh.position.x = (i-(count-1)/2)*0.2;
         scene.add(mesh);
+        spheres.push(mesh);
         parts.push(surface);
       }
       parts[i].paint.color.set(colors[i] ?? color);
       setFinish(parts[i], finishes[i-colors.length] ?? finish);
     }
+    // Vehicles have different sample counts, so the row is laid out again every time.
+    spheres.forEach((mesh,i) => {
+      mesh.visible = i < count;
+      mesh.position.x = (i-(count-1)/2)*0.2;
+    });
     const previous = renderer.getOutputRenderTarget();
     const previousRenderTarget = renderer.getRenderTarget();
     try {

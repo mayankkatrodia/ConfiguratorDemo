@@ -1,6 +1,6 @@
 # Vehicle Configurator: WebGPU demo
 
-A real-time 3D configurator for a car and a motorcycle that runs in the browser. You can pick paint, finish, wheels and accessories, change the scene (Studio, Night, Open lot, Golden hour), see the price update as you go, and share your build as a link.
+A real-time 3D configurator for a car, a motorcycle and a paint sample that runs in the browser. You can pick paint, finish, wheels and accessories, change the scene (Studio, Night, Open lot, Golden hour), see the price update as you go, and share your build as a link.
 
 **Live demo:** https://mayankkatrodia.github.io/ConfiguratorDemo/ (GitHub Pages; deployed on every push to `main`)
 
@@ -10,18 +10,24 @@ A real-time 3D configurator for a car and a motorcycle that runs in the browser.
 
 - Customize the BMW M4 Competition or Ducati Panigale V4. Choose paint, finish, rims, brake details, window tint, BMW graphics or a Ducati windscreen. The colour samples reflect finish changes.
 - **Paint sample.** A third option shows a sculpted paint speed shape with a headlamp light bar, low and high beams, front, side and rear indicators and a wrap-around brake light. Pick one of nine materials (metallic flake, pearl tri-coat, colour-shift, candy, crystal flake, carbon fibre, brushed aluminium, chrome, solid), any colour, and a coating (gloss clear, ceramic, matte film or none). See [Paint sample materials](#paint-sample-materials).
-- **Everything at the bottom.** The vehicle fills the screen. An icon dock above the camera bar switches the headlamps (off, DRL, low, high), left and right indicators, hazards and brake lights. **Paint** opens a quick palette of colours and finishes, and **Options** opens a sheet with every option and the price. The **Studio** button opens the same sheet on scene, lights and quality, with **← Configurator** to return.
-- In **Studio → Lights**, choose off, daytime running lights, dipped or high beam, left and right indicators, hazards, brake lamps and car reverse lamps. Sides are relative to the driver or rider. Tail lights follow the headlights.
-- In **Studio → Scene**, pick the environment (Studio, Night, Open lot, Golden hour) and control fog density and height, volumetric lights, six-way mist, key light or sunlight, exposure, lens glow, depth of field and indoor floor polish. Reset applies only to the current scene. Each environment keeps its own adjustments during the session.
-- Use **Front**, **Side**, **Rear**, **Top**, **Detail** and **Beam** camera presets, orbit and zoom by hand. Auto-rotate and **Save image** sit at the end of the camera bar.
+- **Everything at the bottom.** The vehicle fills the screen. An icon dock above the camera bar switches the headlamps (off, DRL, low, high), left and right indicators, hazards and brake lights. **Paint** opens a quick palette, **Options** opens every option, and **Scene** opens environment, lights and render quality.
+- **The vehicle stays in view.** Options and Scene open as a low tray of at most half the stage, and the camera reframes so the vehicle sits in the free area above it. Closing the tray restores the view.
+- **Name, price and summary** are always on the stage. The summary shows a picture of the build, specs and each option with its price, and **Change** jumps straight to that option.
+- **Undo and reset.** Undo (button or Ctrl+Z) steps back through option changes per vehicle. **Reset** returns to the standard build and can itself be undone.
+- **Your build is remembered.** A plain visit restores the last build in this browser. A shared link always wins over it.
+- **Full screen** hides every control and shows only the vehicle. Esc or ✕ brings them back.
+- **Keyboard.** With the 3D view focused, arrow keys orbit and + / − zoom. Esc closes the open tray or palette.
+- In **Scene → Lights**, choose off, daytime running lights, dipped or high beam, left and right indicators, hazards, brake lamps and car reverse lamps. Sides are relative to the driver or rider. Tail lights follow the headlights.
+- In **Scene**, pick the environment (Studio, Night, Open lot, Golden hour) and control fog density and height, volumetric lights, six-way mist, key light or sunlight, exposure, lens glow, depth of field and indoor floor polish. Reset applies only to the current scene. Each environment keeps its own adjustments during the session.
+- Use **Front**, **Side**, **Rear**, **Top**, **Detail** and **Beam** camera presets, orbit and zoom by hand. Auto-rotate, **Save image** and **Full screen** sit at the end of the camera bar.
 - **Engine sound.** The speaker button starts the engine: a recorded start-up hands over to a seamless idle loop. Hold **Hold to rev** (or Space) to raise RPM; release and it falls back to idle. See [Engine sound](#engine-sound).
-- Review the price and option breakdown, export a PNG or share the active vehicle, options, lighting, scene settings and camera preset by URL. Free orbit angles and settings for other scenes stay local.
-- **Render quality** (Studio → Scene, remembered per browser):
+- Export a PNG or share the active vehicle, options, lighting, scene settings and camera preset by URL. Free orbit angles and settings for other scenes stay local.
+- **Render quality** (under **Scene**, remembered per browser):
   - **Ultra** (default on desktop): supersamples 1× screens at 1.5×, temporal AA, screen-space global illumination, reflections and contact shadows, plus god rays at golden hour.
   - **High** (default on touch or ≤4-core devices): native pixel ratio up to 1.5×, temporal AA, GTAO, screen-space reflections and contact shadows.
   - **Performance**: 1× pixel ratio, temporal AA and SSAO.
   - The WebGL 2 fallback keeps 4× MSAA with SSAO composited on top.
-- On phones and narrow portrait screens the configurator sits under a larger viewport, and the rev control shrinks to a thumb-sized button.
+- Phones use the same layout with a scrolling tray. In landscape the tray takes the place of the dock, and dock and camera bar share one row where they fit. **Share** opens the system share menu on touch devices.
 
 ### Compare environments
 
@@ -32,7 +38,7 @@ A real-time 3D configurator for a car and a motorcycle that runs in the browser.
 | Open lot | Direct daylight, clear air and no default glow | Colour and contrast in daylight |
 | Golden hour | Low warm sun and light haze | Silhouettes, grazing reflections and long shadows |
 
-For a quick alignment check, open **Studio**, select **Night**, **Lights → High**, then **Beam**. Under **Studio → Scene**, switch volumetric lights off and back on without moving the camera. The same lamp pattern should still land on the floor. Repeat with low beam and the motorcycle.
+For a quick alignment check, open **Scene**, select **Night**, **Lights → High**, then **Beam**. Under **Scene**, switch volumetric lights off and back on without moving the camera. The same lamp pattern should still land on the floor. Repeat with low beam and the motorcycle.
 
 ## Tech
 
@@ -87,7 +93,7 @@ The page stays responsive while assets arrive because the heavy CPU work is off 
 - **Mesh decode:** `MeshoptDecoder.useWorkers()` spreads meshopt/WASM decoding across up to four worker threads. Textures decode through `createImageBitmap`, also off-thread.
 - **HDR environments:** `src/hdr.worker.ts` fetches and RGBE-decodes each `.hdr`. It also adds the studio softboxes, finds the sun and clamps the outdoor sun disc. The float pixels are transferred back without a copy, so the main thread only uploads the texture.
 - **Parallel start:** `index.html` preloads the model and HDR before the script runs. The model, environment and backdrop then load concurrently with `Promise.all`. Shaders precompile with `compileAsync` before the loader fades out.
-- **Idle prefetch:** once the first vehicle is on screen, `requestIdleCallback` warms the other vehicle and every environment. Switching vehicle or scene afterwards skips the network and decode.
+- **Idle prefetch:** once the first vehicle is on screen, `requestIdleCallback` warms the remaining models and every environment. Switching vehicle or scene afterwards skips the network and decode.
 - **Lazy audio:** engine clips are fetched and decoded only when you start the engine.
 
 The scene holds two vehicles, so it is plain three.js objects rather than an ECS. An entity-component system pays off with thousands of simulated entities. Here the bottlenecks were decode and parse, and those are what moved to workers.

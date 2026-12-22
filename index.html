@@ -8,6 +8,8 @@
     <title>Apex • Vehicle Studio</title>
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='44' fill='%23e8e2d6'/></svg>" />
     <script>
+      // A plain visit picks up the build you left; a shared link always wins.
+      if (!location.hash && localStorage.build) history.replaceState(null, "", localStorage.build);
       const query = new URLSearchParams(location.hash.slice(1));
       for (const href of [query.has("sample") ? null : query.has("bike") ? "models/pan.glb" : "models/m4.glb", "env/" + (["lot","sunset"].includes(query.get("env")) ? query.get("env") : "studio") + ".hdr"].filter(Boolean)) {
         const link = document.createElement("link");
@@ -26,46 +28,43 @@
       </div>
       <div class="actions">
         <button id="sound" class="icon" title="Start engine" aria-label="Start engine" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3zM16 8q4 4 0 8M19 5q7 7 0 14"/></svg></button>
-        <button id="studio" class="icon" aria-expanded="false" title="Studio: scene, lights and quality" aria-label="Studio settings"><svg viewBox="0 0 24 24"><path d="M4 6h10m4 0h2M4 12h4m4 0h8M4 18h12m4 0h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg><span>Studio</span></button>
         <button id="share" class="icon" title="Copy link to this build" aria-label="Copy link to this build"><svg viewBox="0 0 24 24"><path d="M8 11l8-5M8 13l8 5"/><circle cx="5" cy="12" r="3"/><circle cx="19" cy="5" r="3"/><circle cx="19" cy="19" r="3"/></svg><span>Share</span></button>
       </div>
     </header>
 
     <main class="stage">
-      <canvas id="scene" aria-label="3D view of the configured vehicle. Drag to rotate, scroll to zoom."></canvas>
-      <div class="hint">Drag to rotate · Scroll to zoom</div>
-      <div class="views"><div id="dock" class="dock" role="toolbar" aria-label="Lights and paint"></div><div id="views" role="group" aria-label="Camera views"></div><i class="sep"></i>
+      <canvas id="scene" tabindex="0" role="img" aria-label="3D view of the configured vehicle. Drag or use the arrow keys to rotate, scroll or use plus and minus to zoom."></canvas>
+      <section class="build" aria-label="Your build">
+        <p id="tagline"></p><h1 id="name"></h1>
+        <div>
+          <button id="summaryBtn" title="Price breakdown and summary"><b id="total" role="status"></b><span>Summary ›</span></button>
+          <button id="undo" hidden title="Undo last change (Ctrl+Z)" aria-label="Undo last change"><svg viewBox="0 0 24 24"><path d="M8 4L3 9l5 5M3 9h11a6 6 0 0 1 0 12h-3"/></svg></button>
+        </div>
+      </section>
+      <div class="views"><div class="hint">Drag to rotate · Scroll to zoom</div><div id="dock" class="dock" role="toolbar" aria-label="Lights and paint"></div><div id="views" role="group" aria-label="Camera views"></div><i class="sep"></i>
         <button id="spin" aria-pressed="false" title="Auto-rotate" aria-label="Auto-rotate"><svg viewBox="0 0 24 24"><path d="M20 10a8 8 0 1 0 0 5M20 4v6h-6"/></svg></button>
         <button id="shot" title="Save image" aria-label="Save image"><svg viewBox="0 0 24 24"><path d="M3 7h5l2-3h4l2 3h5v13H3z"/><circle cx="12" cy="13" r="4"/></svg></button>
+        <button id="clean" title="Full screen, vehicle only" aria-label="Full screen, vehicle only"><svg viewBox="0 0 24 24"><path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/></svg></button>
       </div>
+      <button id="exitClean" class="exit-clean" aria-label="Exit full screen">✕</button>
       <button id="rev" class="rev" hidden title="Hold to rev (Space)"><span>Hold to rev</span><kbd>Space</kbd></button>
       <div id="loader" class="loader on" role="status"><p>Loading 3D model…</p><div class="track"><div id="bar"></div></div></div>
     </main>
 
     <aside class="panel" aria-label="Options">
-      <div class="intro">
+      <div class="sheet-head">
+        <nav id="tabs" class="tabs" role="tablist"></nav>
+        <button id="resetBuild">Reset</button>
         <button id="closeSheet" class="close-sheet" aria-label="Close options">✕</button>
-        <button id="closeStudio" class="close-studio" aria-label="Back to configurator">← Configurator</button>
-        <p id="tagline"></p><h1 id="name"></h1>
-        <dl id="specs" class="specs"></dl>
       </div>
-      <nav id="tabs" class="tabs" role="tablist"></nav>
-      <div id="groups" class="groups" aria-live="polite"></div>
-      <footer class="price">
-        <div>
-          <div class="label">Total price</div>
-          <div id="total" class="total"></div>
-          <div id="monthly" class="monthly"></div>
-        </div>
-        <button id="summaryBtn" class="primary">Summary ➜</button>
-      </footer>
-      <p class="credits">Demo only. Prices are fictional. <a href="CREDITS.md" target="_blank" rel="noopener">Asset credits</a></p>
+      <div id="groups" class="groups"></div>
     </aside>
 
     <dialog id="summary">
       <form method="dialog"><button class="close" aria-label="Close">✕</button></form>
       <div id="summaryBody"></div>
-      <div class="row"><button id="summaryShare" class="primary">Copy link to build</button></div>
+      <div class="row"><button id="summaryShare" class="primary">Share build</button></div>
+      <p class="credits">Demo only. Prices are fictional. <a href="CREDITS.md" target="_blank" rel="noopener">Asset credits</a></p>
     </dialog>
     <div id="toast" class="toast" role="status"></div>
     <script type="module" src="/src/main.ts"></script>

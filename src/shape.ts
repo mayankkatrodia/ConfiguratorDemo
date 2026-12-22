@@ -1,10 +1,11 @@
 import * as THREE from 'three/webgpu';
 
 // A paint "speed shape": the sculpted sample paint suppliers spray to show colour travel.
-// A rounded superellipsoid cap with fender and haunch lobes, a cockpit bubble and a short flared
-// base wall. Built in code for clean normals, tangents along the length and UVs in metres.
+// A rounded superellipsoid cap with fender and haunch lobes and a cockpit bubble, whose edge folds in
+// underneath. Built in code for clean normals, tangents along the length and UVs in metres.
 export const shapeLength = 1.8;
-const halfLength = shapeLength / 2, halfWidth = 0.42, crown = 0.27, wall = 0.07;
+const halfLength = shapeLength / 2, halfWidth = 0.42, crown = 0.27, wall = 0.09; // wall: height of the widest edge above the floor
+const tuck = 0.12; // how far the skin folds in below that edge
 const plan = 2.6; // footprint superellipse exponent: rounded rectangle
 const bell = (x: number, c: number, s: number) => Math.exp(-(((x - c) / s) ** 2));
 
@@ -76,35 +77,36 @@ function grid(rows: number, cols: number, at: (s: number, t: number, out: THREE.
 
 const pack = (t: number) => Math.sin(Math.PI / 2 * (2 * t - 1));
 
-// Rim of the footprint, tail → nose along the right side (side -1) or left (side 1).
-const rim = (s: number, side: number) => { const E = pack(s); return [E, side * across(E)] as const; };
+/** Below the widest edge: a quarter ellipse from the vertical side (f = 0) in to the floor (f = 1). */
+function fold(E: number, side: number, f: number, out = new THREE.Vector3()) {
+  const X = across(E), e = 1e-3, lobe = lobes(E);
+  // Outward direction in plan, from the gradient of the footprint's implicit equation.
+  const nx = side * Math.pow(X, plan - 1) / (halfWidth * lobe);
+  const nz = (Math.sign(E) * Math.pow(Math.abs(E), plan - 1) - Math.pow(X, plan) * (lobes(E + e) - lobes(E - e)) / (2 * e * lobe)) / halfLength;
+  const inset = tuck * (1 - Math.cos(f * Math.PI / 2)) / Math.hypot(nx, nz);
+  point(E, side * X, out);
+  return out.set(out.x - nx * inset, wall * (1 - Math.sin(f * Math.PI / 2)), out.z - nz * inset);
+}
 
+/** One skin from the floor on the right, over the top, to the floor on the left: no seam at the widest edge. */
 function body(material: THREE.Material) {
-  const cap = grid(260, 180, (s, t, out) => { const E = pack(s); point(E, pack(t) * across(E), out); });
-  // The base wall drops from the rim to the floor and flares out slightly, like the moulded lip on a real sample.
-  const base = grid(260, 8, (s, t, out) => {
-    // Left side first: this direction makes the wall face outwards.
-    const side = s < 0.5 ? 1 : -1, k = s < 0.5 ? s * 2 : 2 - s * 2;
-    const [E, X] = rim(k, side);
-    point(E, X, out);
-    const flare = 1 + 0.03 * t;
-    out.set(out.x * flare, wall * (1 - t), out.z * flare);
-  });
-  const group = [cap, base].map(geometry => {
-    const mesh = new THREE.Mesh(geometry, material);
-    mesh.name = 'Shape body';
-    return mesh;
-  });
-  return group;
+  const under = 24, over = 180, cols = over + 2 * under;
+  const mesh = new THREE.Mesh(grid(260, cols, (s, t, out) => {
+    const E = pack(s), c = Math.round(t * cols) - under;
+    if (c < 0) fold(E, -1, -c / under, out);
+    else if (c > over) fold(E, 1, (c - over) / under, out);
+    else point(E, pack(c / over) * across(E), out);
+  }), material);
+  mesh.name = 'Shape body';
+  return mesh;
 }
 
 function underside() {
-  const outline = new THREE.Shape();
-  for (let i = 0; i <= 160; i++) {
-    const [E, X] = rim(i / 160, -1), p = point(E, X).multiplyScalar(1.03);
-    i ? outline.lineTo(p.x, p.z) : outline.moveTo(p.x, p.z);
+  const outline = new THREE.Shape(), p = new THREE.Vector3();
+  for (const side of [-1, 1]) for (let i = 0; i <= 160; i++) {
+    fold(pack((side < 0 ? i : 160 - i) / 160), side, 1, p);
+    side < 0 && !i ? outline.moveTo(p.x, p.z) : outline.lineTo(p.x, p.z);
   }
-  for (let i = 160; i >= 0; i--) { const [E, X] = rim(i / 160, 1), p = point(E, X).multiplyScalar(1.03); outline.lineTo(p.x, p.z); }
   const geometry = new THREE.ShapeGeometry(outline, 1).rotateX(Math.PI / 2);
   const mesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ name: 'underside', color: 0x08090b, roughness: 0.8 }));
   mesh.position.y = 0.001;
@@ -132,7 +134,7 @@ function lamp(circuit: string, points: [number, number][], radius: number) {
 
 export function buildShape(material: THREE.Material) {
   const group = new THREE.Group();
-  group.add(...body(material), underside());
+  group.add(body(material), underside());
   // Wrap-around running light across the nose and brake bar across the tail.
   group.add(lamp('running', contour(0.95, -0.62, 0.62, 24), 0.0045));
   group.add(lamp('tail', contour(0.94, Math.PI - 0.58, Math.PI + 0.58, 22), 0.006));

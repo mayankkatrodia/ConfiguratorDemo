@@ -124,7 +124,7 @@ async function prepare(v: Vehicle, onProgress?: (p: number) => void): Promise<Lo
   // Full anisotropic filtering: decals and trim on curved panels are mostly seen at grazing angles.
   const anisotropy = renderer.getMaxAnisotropy();
   for (const mat of mats.values()) for (const t of Object.values(mat)) if ((t as THREE.Texture | null)?.isTexture) (t as THREE.Texture).anisotropy = anisotropy;
-  root.add(groundShadow(renderer, root, v.length));
+  root.add(groundShadow(renderer, root, v.length, v.id === 'sample' ? 18 : undefined));
   // Doors turn around the vertical through their own origin, which sits on the hinge.
   const doors = Object.entries(v.doors ?? {}).map(([name, angle]) => {
     const node = root.getObjectByName(name)!;

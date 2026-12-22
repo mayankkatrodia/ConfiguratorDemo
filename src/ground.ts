@@ -2,8 +2,8 @@ import * as THREE from 'three/webgpu';
 import { float, positionWorld, texture, uv } from 'three/tsl';
 
 // Bake the underside once while the model is detached. Height bands give the
-// tyres a short, crisp contact and the raised chassis a wider penumbra.
-export function groundShadow(renderer: THREE.WebGPURenderer, root: THREE.Group, length: number) {
+// tyres a short, crisp contact and the raised chassis a wider penumbra. `fade`: how fast height lightens it.
+export function groundShadow(renderer: THREE.WebGPURenderer, root: THREE.Group, length: number, fade = 5) {
   const span = length * 1.32;
   const target = new THREE.RenderTarget(256, 512, {
     generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter,
@@ -15,7 +15,7 @@ export function groundShadow(renderer: THREE.WebGPURenderer, root: THREE.Group, 
   const bake = new THREE.Scene();
   bake.background = new THREE.Color(0);
   const depth = new THREE.MeshBasicNodeMaterial({side:THREE.DoubleSide});
-  depth.colorNode = positionWorld.y.max(0).mul(-5).exp();
+  depth.colorNode = positionWorld.y.max(0).mul(-fade).exp();
   bake.overrideMaterial = depth;
   bake.add(root);
   const previous = renderer.getRenderTarget();

@@ -246,12 +246,10 @@ const icons: Record<string, string> = {
   left: '<svg viewBox="0 0 24 24"><path d="M3 12l7-7v4h10v6H10v4z"/></svg>',
   hazard: '<svg viewBox="0 0 24 24"><path d="M12 3l10 17H2zM12 9.5l4.6 8H7.4z"/></svg>',
   right: '<svg viewBox="0 0 24 24"><path d="M21 12l-7-7v4H4v6h10v4z"/></svg>',
-  options: '<svg viewBox="0 0 24 24"><path d="M4 6h10m4 0h2M4 12h4m4 0h8M4 18h12m4 0h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>',
   scene: '<svg viewBox="0 0 24 24"><circle cx="8" cy="8" r="3"/><path d="M8 2v1M2 8h1M3.8 3.8l.7.7M12.2 3.8l-.7.7M2 20l6-6 4 4 5-7 5 9z"/></svg>',
   brake: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/><path d="M5 5.5a9.5 9.5 0 0 0 0 13M19 5.5a9.5 9.5 0 0 1 0 13M12 9v3.5M12 15.2v.1"/></svg>',
 };
 const beamNames = { off: ['Off','Lights off'], drl: ['DRL','Daytime running lights'], low: ['Low','Low beam'], high: ['High','High beam'] };
-let paletteOpen = false;
 let sheetOpen = false;
 let activeView = 'Front';
 function bFocus(selector:string) { $(selector)?.focus({preventScroll:true}); }
@@ -390,7 +388,6 @@ async function setEnv(id: string) {
   applyScene();
   const l = loaded.get(current.id);
   if (l) updateLamps(l);
-  updateChips();
 }
 
 $('#spin').addEventListener('click', (e) => {
@@ -690,7 +687,7 @@ await renderer.init().catch(error => {
   throw error;
 });
 const gpu = (renderer.backend as {isWebGPUBackend?:boolean}).isWebGPUBackend === true;
-samples = createPaintSamples(renderer,scene,environment.sun,environment.rim,gpu);
+samples = createPaintSamples(renderer,gpu);
 const pipeline = createPipeline(renderer,scene,camera,light,spill,gpu,environment.sun,gpu && hdr ? 3 : 1);
 const backend = gpu ? 'WebGPU' : 'WebGL 2';
 let raysOn = false;
@@ -769,13 +766,10 @@ function refreshControls() {
 function renderDock() {
   const lamps = lighting[current.id];
   const paint = current.groups.find(g=>g.id==='paint')!;
-  const look = current.groups.find(g=>g.id==='material' || g.id==='finish');
   const button = (key: string, label: string, pressed: boolean, title = label) =>
     `<button data-dock="${key}" aria-pressed="${pressed}" title="${title}" aria-label="${title}">${icons[key]}<span>${label}</span></button>`;
-  const row = (g: Group) => `<p class="palette-label">${g.label}<b>${choiceOf(current,g).name}</b></p><div class="palette-row" role="group" aria-label="${g.label}">${g.choices.map(c =>
-    `<button data-group="${g.id}" data-choice="${c.id}" aria-pressed="${c.id===choiceOf(current,g).id}" title="${c.name}" aria-label="${c.name}"${c.swatch ? ` style="--sw:${c.swatch}">` : `>${c.name}`}</button>`).join('')}</div>`;
   const sheetButton = (key: string, label: string, title: string, shown: boolean) =>
-    `<button data-dock="${key}" aria-expanded="${sheetOpen && shown}" title="${title}" aria-label="${title}">${icons[key]}<span>${label}</span></button>`;
+    `<button data-dock="${key}" aria-expanded="${sheetOpen && shown}" title="${title}" aria-label="${title}">${key==='options' ? `<i class="dot" style="--sw:${colour.swatch}"></i>` : icons[key]}<span>${label}</span></button>`;
   const [beamShort, beamLong] = beamNames[lamps.beam];
   const colour = choiceOf(current, paint);
   $('#dock').innerHTML =
@@ -784,18 +778,11 @@ function renderDock() {
     button('hazard', 'Hazard', lamps.signal==='hazard', 'Hazard lights') +
     button('right', 'Right', lamps.signal==='right', 'Right indicator') +
     button('brake', 'Brake', lamps.brake, 'Brake lights') +
-    `<button data-dock="paint" aria-expanded="${paletteOpen}" title="Paint: ${colour.name}" aria-label="Paint: ${colour.name}" style="--sw:${colour.swatch}"><i class="dot"></i><span>Paint</span></button>` +
-    sheetButton('options', 'Options', 'All options', !inStudio()) +
-    sheetButton('scene', 'Scene', 'Scene, lights and render quality', inStudio()) +
-    `<div class="palette"${paletteOpen ? '' : ' hidden'}>${row(paint)}${look ? row(look) : ''}</div>`;
+    sheetButton('options', 'Options', `${current.id==='sample' ? 'Material, colour and coating' : 'Paint, wheels and accessories'}. Colour: ${colour.name}`, !inStudio()) +
+    sheetButton('scene', 'Scene', 'Scene, lights and render quality', inStudio());
 }
 $('#dock').addEventListener('click', e => {
   const target = e.target as HTMLElement;
-  const pick = target.closest<HTMLButtonElement>('[data-choice]');
-  if (pick) {
-    choose(pick.dataset.group!, pick.dataset.choice!);
-    return bFocus('#dock [data-group="'+pick.dataset.group+'"][aria-pressed=true]');
-  }
   const b = target.closest<HTMLButtonElement>('[data-dock]');
   if (!b) return;
   const key = b.dataset.dock!, lamps = lighting[current.id];
@@ -809,11 +796,7 @@ $('#dock').addEventListener('click', e => {
     setSheet(other || !sheetOpen);
     return bFocus('#dock [data-dock="'+key+'"]');
   }
-  if (key==='paint') {
-    paletteOpen = !paletteOpen;
-    if (paletteOpen && sheetOpen) setSheet(false);
-  }
-  else if (key==='beam') {
+  if (key==='beam') {
     lamps.beam = beams[(beams.indexOf(lamps.beam)+1) % beams.length];
     if (activeView==='Rear') goTo('Front');
   } else if (key==='brake') {
@@ -824,21 +807,17 @@ $('#dock').addEventListener('click', e => {
     blinkStart = performance.now();
     illuminated = true;
   }
-  if (key!=='paint') {
-    const l = loaded.get(current.id);
-    if (l) updateLamps(l);
-    writeHash();
-  }
+  const l = loaded.get(current.id);
+  if (l) updateLamps(l);
+  writeHash();
   refreshControls();
   bFocus('#dock [data-dock="'+key+'"]');
 });
-const closePalette = () => { if (paletteOpen) { paletteOpen = false; renderDock(); } };
 const closeSheet = () => { setSheet(false); bFocus(`#dock [data-dock=${inStudio() ? 'scene' : 'options'}]`); };
 addEventListener('keydown', e => {
   if ($<HTMLDialogElement>('#summary').open) return;
   if (e.key==='Escape') {
     if (document.body.classList.contains('clean')) return setClean(false);
-    closePalette();
     if (sheetOpen) closeSheet();
   } else if (e.key.toLowerCase()==='z' && (e.ctrlKey || e.metaKey) && !e.shiftKey) {
     e.preventDefault();
@@ -849,7 +828,7 @@ addEventListener('keydown', e => {
 function setSheet(open: boolean) {
   sheetOpen = open;
   document.body.classList.toggle('sheet', open);
-  if (open) { paletteOpen = false; placeSheet(); }
+  if (open) placeSheet();
   renderDock();
   reframe();
 }
@@ -863,7 +842,6 @@ function placeSheet() {
   panel.style.maxHeight = Math.round(Math.min(top - header - 20, 0.5 * canvas.clientHeight)) + 'px';
 }
 $('#closeSheet').addEventListener('click', closeSheet);
-document.addEventListener('pointerdown', e => { if (!(e.target as Element).closest('#dock')) closePalette(); });
 $('#groups').addEventListener('click', e => {
   const b=(e.target as HTMLElement).closest<HTMLButtonElement>('.lights-panel button, .scene-panel button');
   if (!b) return;

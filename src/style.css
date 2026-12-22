@@ -288,13 +288,6 @@ body.sample #sound,body.sample:not(.studio) .tabs {display:none}
 .dock :is([data-dock=left],[data-dock=right],[data-dock=hazard])[aria-pressed=true] svg {color:#f0960a;fill:#f0960a55;animation:blink .8s steps(1) infinite}
 .dock [data-dock=brake][aria-pressed=true] svg {color:#e0322a}
 .dock .dot {width:21px;height:21px;border-radius:50%;background:var(--sw);box-shadow:inset 0 0 0 1px #0003,inset -3px -4px 6px #0005}
-.palette {position:absolute;bottom:calc(100% + 8px);left:50%;transform:translateX(-50%);display:grid;gap:10px;padding:12px;width:max-content;max-width:min(92vw,470px);white-space:normal;border-radius:18px;background:var(--glass);backdrop-filter:blur(16px);box-shadow:0 6px 24px #1113,inset 0 0 0 1px #ffffff21}
-.palette[hidden] {display:none}
-.palette-row {display:flex;flex-wrap:wrap;justify-content:center;gap:7px}
-.dock .palette-row button {min-height:34px;padding:0 12px;border-radius:17px;font-size:12px;color:var(--text);border:1px solid var(--line)}
-.dock .palette-row button[style] {width:34px;padding:0;border:0;background:var(--sw);box-shadow:inset 0 0 0 1px #0003,inset -3px -4px 7px #0005}
-.dock .palette-row [aria-pressed=true] {outline:2px solid var(--text);outline-offset:2px}
-.dock .palette-row button:not([style])[aria-pressed=true] {background:var(--surface)}
 @keyframes blink {50% {opacity:.25}}
 @media (prefers-reduced-motion: reduce) {.dock svg {animation:none !important}}
 @media (max-width:480px),(max-height:540px) {.dock > button {min-width:46px;min-height:46px;padding:3px;font-size:10px}.dock svg{width:19px;height:19px}}
@@ -330,8 +323,6 @@ body.studio #resetBuild {display:none}
 .panel .env-grid small {display:none}
 .panel .env-grid button {min-height:48px}
 .panel .quality small {font-size:11px}
-.dock .palette-label {display:flex;justify-content:space-between;margin:0;font-size:12px;color:var(--muted)}
-.palette-label b {color:var(--text)}
 #clean {display:grid;place-items:center;width:36px;min-height:36px;padding:0;border-radius:50%;color:var(--muted)}
 #clean svg {width:18px;height:18px}
 .exit-clean {display:none;position:absolute;top:16px;right:16px;width:44px;height:44px;border-radius:50%;background:var(--glass);color:var(--text)}

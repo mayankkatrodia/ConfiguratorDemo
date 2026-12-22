@@ -1,3 +1,4 @@
+import { studioLight } from './environments';
 import * as THREE from 'three/webgpu';
 import { materialColor, normalView, positionViewDirection, positionWorld, texture, uniform, vec3, vec4, normalWorldGeometry, cameraViewMatrix, materialRoughness } from 'three/tsl';
 
@@ -84,11 +85,14 @@ export function setFinish(surface: Surface, finish: string) {
 
 // Render all colour and finish chips in one small strip. The same lighting,
 // tone mapping and paint graph are used for the strip and full vehicle.
-export function createPaintSamples(renderer: THREE.WebGPURenderer, world: THREE.Scene,
-  sun: THREE.DirectionalLight, rim: THREE.DirectionalLight, gpu: boolean) {
+export function createPaintSamples(renderer: THREE.WebGPURenderer, gpu: boolean) {
+  // Always lit by the neutral studio: outdoors the balls mirrored the scene and dark colours looked alike.
   const scene = new THREE.Scene();
-  const key = new THREE.DirectionalLight();
-  const fill = new THREE.DirectionalLight();
+  const key = new THREE.DirectionalLight(0xffffff, 1.55);
+  const fill = new THREE.DirectionalLight(0xdbe8ff, 1.9);
+  key.position.set(3,8,3);
+  fill.position.set(-3,3,-4);
+  scene.environmentIntensity = 0.82;
   scene.add(key,fill);
   const size = 128;
   const target = new THREE.RenderTarget(size,size,{depthBuffer:true});
@@ -108,24 +112,19 @@ export function createPaintSamples(renderer: THREE.WebGPURenderer, world: THREE.
     });
   }
   return async function refresh(colors: string[], finishes: string[], color: string, finish: string) {
-    if (!world.environment || !document.querySelector('[data-chip]')) return;
+    if (!document.querySelector('[data-chip]')) return;
     const id = ++generation;
-    const cacheKey = [world.environment.uuid, world.environmentIntensity, ...colors, color, finish].join('/');
+    const cacheKey = [...colors, color, finish].join('/');
     if (cacheKey === lastKey) { draw(); return; }
+    const studio = await studioLight();
+    if (id !== generation) return;
+    scene.environment = studio.map;
+    scene.environmentRotation.y = studio.rotation;
     const count = colors.length + finishes.length;
     const width = count * size;
     target.setSize(width,size);
     Object.assign(camera, {left:-count/10,right:count/10,top:0.1,bottom:-0.1});
     camera.updateProjectionMatrix();
-    scene.environment = world.environment;
-    scene.environmentRotation.copy(world.environmentRotation);
-    scene.environmentIntensity = world.environmentIntensity;
-    for (const [light, source] of [[key,sun],[fill,rim]]) {
-      light.color.copy(source.color);
-      light.position.copy(source.position);
-      light.intensity = source.intensity;
-      light.visible = source.visible;
-    }
     for (let i=0; i<count; i++) {
       if (!parts[i]) {
         const surface = automotivePaint();
@@ -144,10 +143,13 @@ export function createPaintSamples(renderer: THREE.WebGPURenderer, world: THREE.
     });
     const previous = renderer.getOutputRenderTarget();
     const previousRenderTarget = renderer.getRenderTarget();
+    const exposure = renderer.toneMappingExposure;
     try {
+      renderer.toneMappingExposure = studio.exposure;
       renderer.setOutputRenderTarget(target);
       renderer.render(scene,camera);
     } finally {
+      renderer.toneMappingExposure = exposure;
       renderer.setOutputRenderTarget(previous);
       renderer.setRenderTarget(previousRenderTarget);
     }

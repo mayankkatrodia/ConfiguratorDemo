@@ -77,6 +77,9 @@ function loadEnv(e: EnvDef) {
   return cache.get(e.hdr)!;
 }
 
+/** The neutral studio light, for previews that must look the same in every scene. */
+export const studioLight = async () => ({ ...envs[0], map: (await loadEnv(envs[0])).hdr });
+
 /** Warm every environment in the background so switching is instant. */
 export const prefetchEnvironments = () => envs.forEach(e => loadEnv(e).catch(() => {}));
 

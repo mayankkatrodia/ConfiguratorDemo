@@ -8,15 +8,15 @@ A real-time 3D configurator for a car, a motorcycle and a paint sample that runs
 
 ## Features
 
-- Customize the BMW M4 Competition or Ducati Panigale V4. Choose paint, finish, rims, brake details, window tint, BMW graphics or a Ducati windscreen. The colour samples reflect finish changes.
+- Customize the BMW M4 Competition or Ducati Panigale V4. Choose paint, finish, rims, brake details, window tint, BMW graphics or a Ducati windscreen. The colour samples reflect finish changes and are always lit by the neutral studio, so colours compare the same way in every scene.
 - **Paint sample.** A third option shows a sculpted paint speed shape with a headlamp light bar, low and high beams, front, side and rear indicators and a wrap-around brake light. Pick one of nine materials (metallic flake, pearl tri-coat, colour-shift, candy, crystal flake, carbon fibre, brushed aluminium, chrome, solid), any colour, and a coating (gloss clear, ceramic, matte film or none). See [Paint sample materials](#paint-sample-materials).
-- **Everything at the bottom.** The vehicle fills the screen. An icon dock above the camera bar switches the headlamps (off, DRL, low, high), left and right indicators, hazards and brake lights. **Paint** opens a quick palette, **Options** opens every option, and **Scene** opens environment, lights and render quality.
+- **Everything at the bottom.** The vehicle fills the screen. An icon dock above the camera bar switches the headlamps (off, DRL, low, high), left and right indicators, hazards and brake lights. **Options**, which carries the current paint colour, opens paint, wheels and accessories, and **Scene** opens environment, lights and render quality.
 - **The vehicle stays in view.** Options and Scene open as a low tray of at most half the stage, and the camera reframes so the vehicle sits in the free area above it. Closing the tray restores the view.
 - **Name, price and summary** are always on the stage. The summary shows a picture of the build, specs and each option with its price, and **Change** jumps straight to that option.
 - **Undo and reset.** Undo (button or Ctrl+Z) steps back through option changes per vehicle. **Reset** returns to the standard build and can itself be undone.
 - **Your build is remembered.** A plain visit restores the last build in this browser. A shared link always wins over it.
 - **Full screen** hides every control and shows only the vehicle. Esc or ✕ brings them back.
-- **Keyboard.** With the 3D view focused, arrow keys orbit and + / − zoom. Esc closes the open tray or palette.
+- **Keyboard.** With the 3D view focused, arrow keys orbit and + / − zoom. Esc closes the open tray.
 - In **Scene → Lights**, choose off, daytime running lights, dipped or high beam, left and right indicators, hazards, brake lamps and car reverse lamps. Sides are relative to the driver or rider. Tail lights follow the headlights.
 - In **Scene**, pick the environment (Studio, Night, Open lot, Golden hour) and control fog density and height, volumetric lights, six-way mist, key light or sunlight, exposure, lens glow, depth of field and indoor floor polish. Reset applies only to the current scene. Each environment keeps its own adjustments during the session.
 - Use **Front**, **Side**, **Rear**, **Top**, **Detail** and **Beam** camera presets, orbit and zoom by hand. Auto-rotate, **Save image** and **Full screen** sit at the end of the camera bar.
@@ -65,7 +65,7 @@ For a quick alignment check, open **Scene**, select **Night**, **Lights → High
    - Screen-space contact shadows (WebGPU, High and Ultra) add the fine sun shadow under trim and tyres that the shadow map is too coarse for.
    - Outdoor sun direction uses the HDR peak rotated into world space. The direct light replaces the brightest solar radiance in the environment to avoid double lighting.
 5. **Per-material tuning.** The downloaded models ship with flat, identical material values. A `tune` table in `src/vehicles.ts` sets carbon fibre, chrome, tyres, leather and lamps to believable roughness and metalness.
-6. **Paint samples and glass.** The colour and finish previews share the vehicle paint shader and environment. The window and windscreen use transmission with material-specific IOR and tint absorption. Thickness and IOR are visual approximations.
+6. **Paint samples and glass.** The colour and finish previews share the vehicle paint shader, always under the studio light. The window and windscreen use transmission with material-specific IOR and tint absorption. Thickness and IOR are visual approximations.
 7. **Screen-space lighting, injected into the materials (WebGPU).** A cheap pre-pass writes depth, normals, metalness/roughness and motion vectors. From it:
    - **SSGI** (Ultra) traces one bounce of diffuse light and its own ambient occlusion. It traces the reprojected *previous* frame, so bounces accumulate over time.
    - **GTAO** (High) or **SSAO** (Performance) supplies occlusion on lower presets.

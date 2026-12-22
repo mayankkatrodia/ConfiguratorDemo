@@ -62,6 +62,59 @@ function glints(key: { direction: V3; color: V3 }, o: { size: number; tilt: numb
   return key.color.mul(flakeColour).mul(lobe.mul(ratio).mul(nl).div(nv.mul(4))).min(40);
 }
 
+/**
+ * Carbon fibre: 2x2 twill; each tow stretches the highlight across its fibres.
+ * Needs UVs in metres and matching tangents. `tow` is the width of one bundle in metres.
+ */
+export function weave(carbon: THREE.MeshPhysicalNodeMaterial, tow: number) {
+  const grid = metres.div(tow);
+  const cell = grid.floor(), f = grid.fract();
+  const phase = cell.x.add(cell.y).mod(4);
+  const warp = phase.lessThan(2);
+  const across = select(warp, f.y, f.x);
+  const along = select(warp, phase.add(f.x), phase.sub(2).add(f.y)).mul(0.5);
+  const visible = smoothstep(0.7, 0.25, footprint.div(tow));
+  const bulge = across.mul(2).sub(1).mul(0.55);
+  const dive = along.mul(2).sub(1);
+  const plunge = dive.pow2().pow2().mul(dive.sign()).mul(0.5);
+  const slopeU = select(warp, plunge, bulge).mul(visible);
+  const slopeV = select(warp, bulge, plunge).mul(visible);
+  const gap = smoothstep(0, 0.09, across).mul(smoothstep(1, 0.91, across));
+  const towShade = mx_cell_noise_float(vec3(select(warp, cell.y, cell.x), select(warp, 0, 1), 5));
+  carbon.colorNode = vec3(0.028).mul(towShade.mul(0.35).add(0.8)).mul(mix(1, gap.mul(0.7).add(0.3), visible));
+  carbon.normalNode = normalView.sub(tangentView.mul(slopeU)).sub((bitangentView as unknown as V3).mul(slopeV)).normalize();
+  carbon.roughnessNode = mix(float(0.42), float(0.26).add(gap.oneMinus().mul(0.3)), visible);
+  carbon.anisotropyNode = select(warp, vec2(0, 1), vec2(1, 0)).mul(visible.mul(0.8));
+  return carbon;
+}
+
+/** Lays flat carbon cloth over a part that has no usable UVs: each triangle takes the axis it faces most. */
+export function layCloth(mesh: THREE.Mesh) {
+  const g = mesh.geometry = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone();
+  const { position, normal } = g.attributes, count = position.count;
+  const metres = new Float32Array(count * 2), tangents = new Float32Array(count * 4);
+  const toLocal = mesh.matrixWorld.clone().invert();
+  const at = new THREE.Vector3(), n = new THREE.Vector3(), t = new THREE.Vector3(), face = new THREE.Vector3();
+  // Per facing axis (x, y, z): the world axes the cloth's two thread directions follow.
+  const axes = [[2, 1], [0, 2], [0, 1]];
+  for (let i = 0; i < count; i += 3) {
+    face.set(0, 0, 0);
+    for (let k = 0; k < 3; k++) face.add(n.fromBufferAttribute(normal, i + k).transformDirection(mesh.matrixWorld));
+    const size = face.toArray().map(Math.abs), [u, v] = axes[size.indexOf(Math.max(...size))];
+    for (let k = i; k < i + 3; k++) {
+      at.fromBufferAttribute(position, k).applyMatrix4(mesh.matrixWorld);
+      metres.set([at.getComponent(u), at.getComponent(v)], k * 2);
+      n.fromBufferAttribute(normal, k).transformDirection(mesh.matrixWorld);
+      t.set(0, 0, 0).setComponent(u, 1).addScaledVector(n, -n.getComponent(u)).normalize();
+      const flip = Math.sign(n.clone().cross(t).getComponent(v)) || 1;
+      t.transformDirection(toLocal);
+      tangents.set([t.x, t.y, t.z, flip], k * 4);
+    }
+  }
+  g.setAttribute('uv', new THREE.BufferAttribute(metres, 2));
+  g.setAttribute('tangent', new THREE.BufferAttribute(tangents, 4));
+}
+
 export const materialIds = ['metallic', 'pearl', 'chameleon', 'candy', 'crystal', 'carbon', 'brushed', 'chrome', 'solid'] as const;
 export type FinishId = typeof materialIds[number];
 
@@ -118,27 +171,7 @@ export function createFinishes(sun: THREE.DirectionalLight) {
   crystal.emissiveNode = glints(key, { size: 0.0012, tilt: 0.34, window: 0.03,
     tint: r => mix(vec3(1), interference(float(0.9), r.y.mul(160).add(110), 2.4, 2, 0.2), 0.6) }).mul(2.2);
 
-  // Carbon fibre: 2x2 twill of 3 mm tows; each tow stretches the highlight across its fibres.
-  const tow = 0.0032;
-  const grid = metres.div(tow);
-  const cell = grid.floor(), f = grid.fract();
-  const phase = cell.x.add(cell.y).mod(4);
-  const warp = phase.lessThan(2);
-  const across = select(warp, f.y, f.x);
-  const along = select(warp, phase.add(f.x), phase.sub(2).add(f.y)).mul(0.5);
-  const visible = smoothstep(0.7, 0.25, footprint.div(tow));
-  const bulge = across.mul(2).sub(1).mul(0.55);
-  const dive = along.mul(2).sub(1);
-  const plunge = dive.pow2().pow2().mul(dive.sign()).mul(0.5);
-  const slopeU = select(warp, plunge, bulge).mul(visible);
-  const slopeV = select(warp, bulge, plunge).mul(visible);
-  const gap = smoothstep(0, 0.09, across).mul(smoothstep(1, 0.91, across));
-  const towShade = mx_cell_noise_float(vec3(select(warp, cell.y, cell.x), select(warp, 0, 1), 5));
-  const carbon = finish({ metalness: 0.3, roughness: 0.3 });
-  carbon.colorNode = vec3(0.028).mul(towShade.mul(0.35).add(0.8)).mul(mix(1, gap.mul(0.7).add(0.3), visible));
-  carbon.normalNode = normalView.sub(tangentView.mul(slopeU)).sub((bitangentView as unknown as V3).mul(slopeV)).normalize();
-  carbon.roughnessNode = mix(float(0.42), float(0.26).add(gap.oneMinus().mul(0.3)), visible);
-  carbon.anisotropyNode = select(warp, vec2(0, 1), vec2(1, 0)).mul(visible.mul(0.8));
+  const carbon = weave(finish({ metalness: 0.3, roughness: 0.3 }), 0.0032);
 
   // Brushed aluminium, brushed along the length.
   const brushed = finish({ metalness: 1, roughness: 0.2 });

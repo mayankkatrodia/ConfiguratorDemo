@@ -27,7 +27,7 @@ export type Vehicle = {
   /** Nodes or source materials that get their own named material, so it can be recoloured alone. */
   split: Record<string, string>;
   /** Corrections to the source materials (the downloads ship flat, untuned values). */
-  tune: Record<string, { color?: string; roughness?: number; metalness?: number; clearcoat?: number; sheen?: number; sheenRoughness?: number; sheenColor?: string }>;
+  tune: Record<string, { color?: string; roughness?: number; metalness?: number; clearcoat?: number; sheen?: number; sheenRoughness?: number; sheenColor?: string; specularIntensity?: number }>;
   /** Door nodes and how far each swings open around its hinge, in radians. */
   doors?: Record<string, number>;
   groups: Group[];
@@ -127,6 +127,8 @@ export const vehicles: Record<Vehicle['id'], Vehicle> = {
     split:{
       M4xNME_Paint:'paint', 'M4xNME_Paint2.002':'accent', 'M4xNME_Leather.002':'trim', 'Scene_-_Root.002':'rubber_tyre',
       M4xNME_doorpanel_FL_M4xNME_Leather_0:'trim', M4xNME_doorpanel_FR_M4xNME_Leather_0:'trim', M4xNME_interior_csl_M4xNME_Black002_0:'lining',
+      'M4xNME_Carbon1.001':'carbon', 'M4xNME_Carbon1.002':'carbon', M4xNME_Carbon1:'cabin carbon', 'M4xNME_Carbon1.004':'cabin carbon',
+      ...Object.fromEntries(['console','seat_L','seat_R'].map(n=>[`M4xNME_${n}_csl_M4xNME_Carbon1001_0`,'cabin carbon'])),
       ...Object.fromEntries(['','001','002','003'].map(n=>[`M4xNME_wheels_enkeif${n}_M4xNME_Black_0`,'rims'])),
       ...Object.fromEntries(['windshield','backlight','sideglass_L','sideglass_R','doorglass_FL','doorglass_FR'].map(n=>[`M4xNME_${n}_M4xNME_GlassClear_0`,'Glass'])),
       M4xNME_headlightglass_L_M4xNME_GlassClear_0:'lens', M4xNME_headlightglass_R_M4xNME_GlassClear_0:'lens'
@@ -134,13 +136,12 @@ export const vehicles: Record<Vehicle['id'], Vehicle> = {
     // The file gives almost every part a mirror-smooth metal surface; these are the real materials.
     tune:{
       rims:{roughness:0.29,metalness:0.8}, rubber_tyre:{color:'#1b1c20',roughness:0.82,metalness:0},
+      ...Object.fromEntries(['driver','centre','climate'].map(n=>[n+' display',{specularIntensity:0.3}])), // anti-reflective glass
       lining:{color:'#17181a',roughness:0.9,metalness:0}, trim:{roughness:0.55,metalness:0}, accent:{roughness:0.3,metalness:0,clearcoat:1},
       M4xNME_Leather:{color:'#141517',roughness:0.6,metalness:0}, 'M4xNME_Leather.005':{color:'#141517',roughness:0.7,metalness:0},
       M4xNME_Colorable1:{roughness:0.75,metalness:0}, 'M4xNME_Colorable1.002':{roughness:0.85,metalness:0}, 'M4xNME_Colorable1.005':{color:'#1f2023',roughness:0.75,metalness:0},
       M4xNME_Black:{color:'#1a1b1e',roughness:0.42,metalness:0}, 'M4xNME_Black.002':{color:'#131417',roughness:0.36,metalness:0},
       'M4xNME_Black.003':{roughness:0.2,metalness:0,clearcoat:1}, 'M4xNME_Black.005':{color:'#131417',roughness:0.5,metalness:0}, 'M4xNME_Black.006':{roughness:0.35,metalness:0},
-      M4xNME_Carbon1:{roughness:0.35,metalness:0,clearcoat:1}, 'M4xNME_Carbon1.001':{color:'#0d0e10',roughness:0.35,metalness:0,clearcoat:1},
-      'M4xNME_Carbon1.002':{color:'#0d0e10',roughness:0.35,metalness:0,clearcoat:1}, 'M4xNME_Carbon1.004':{roughness:0.35,metalness:0,clearcoat:1},
       'M4xNME_silver.001':{color:'#c4c6c9',roughness:0.28}, 'M4xNME_silver.004':{color:'#a9abaf',roughness:0.32}, M4xNME_silver:{roughness:0.25,metalness:1,color:'#6d6f73'},
       M4xNME_mechanical:{roughness:0.55}, M4xNME_EngineA:{color:'#202124'}, M4xNME_EngineB:{color:'#202124'}, M4xNME_Grille5:{color:'#16171a'},
       'M4xNME_Grille3.003':{color:'#6d6f73',roughness:0.4}, 'M4xNME_Grille2.003':{roughness:0.5},

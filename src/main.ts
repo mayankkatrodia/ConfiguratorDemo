@@ -1,7 +1,8 @@
 import { findSpots, placeSpots, type Spot } from './spots';
 import { fitLamps, readLighting, beams, type Lighting } from './lamps';
 import { buildShape } from './shape';
-import { createFinishes, type Finishes, type FinishId } from './finishes';
+import { createFinishes, weave, layCloth, type Finishes, type FinishId } from './finishes';
+import { fitScreens } from './screens';
 import { createSpill } from './spill';
 import { lightsPanel, scenePanel, sceneDefaults, type Effects, type Quality } from './light-panel';
 import { alignRearWheel, hangDoors, configureGlass, optics, sharpDecal } from './model';
@@ -65,7 +66,7 @@ function loadGLTF(url: string, onProgress?: (p: number) => void) {
 }
 
 type FinishMaterial = THREE.MeshPhysicalMaterial | THREE.MeshPhysicalNodeMaterial;
-type Loaded = { lamps:ReturnType<typeof fitLamps>; v: Vehicle; root: THREE.Group; surface: ReturnType<typeof automotivePaint>; mats: Map<string, FinishMaterial>; box: THREE.Box3; finishes?: Finishes; swing: (door: number, open: number) => void; spots: Spot[] };
+type Loaded = { lamps:ReturnType<typeof fitLamps>; v: Vehicle; root: THREE.Group; surface: ReturnType<typeof automotivePaint>; mats: Map<string, FinishMaterial>; box: THREE.Box3; finishes?: Finishes; swing: (door: number, open: number) => void; screens?: ReturnType<typeof fitScreens>; spots: Spot[] };
 const loaded = new Map<string, Loaded>();
 
 async function prepare(v: Vehicle, onProgress?: (p: number) => void): Promise<Loaded> {
@@ -88,6 +89,7 @@ async function prepare(v: Vehicle, onProgress?: (p: number) => void): Promise<Lo
   src.updateMatrixWorld(true);
   if (v.id === 'bike') alignRearWheel(src);
   if (v.id === 'car') hangDoors(src);
+  const screens = v.id === 'car' ? fitScreens(src) : undefined;
 
   box = new THREE.Box3().setFromObject(src, true);
 
@@ -101,17 +103,20 @@ async function prepare(v: Vehicle, onProgress?: (p: number) => void): Promise<Lo
     m.receiveShadow = true;
     const old = m.material as THREE.MeshStandardMaterial;
     const key = v.split[m.name] ?? v.split[old.name] ?? (['body_red_paint','body_red_paint.005','body_red_paint.001'].includes(old.name) ? 'paint' : old.name);
+    const carbon = key === 'carbon' || key === 'cabin carbon';
     if (!mats.has(key)) {
       const rubber = key==='rubber_tyre';
       const p = finishes ? old as FinishMaterial : key === 'paint' ? surface.paint : decals.includes(key) ? sharpDecal(old) :
-        (rubber || key==='rims') ? wheelSurface(rubber) : new THREE.MeshPhysicalMaterial();
-      if (!finishes && key !== 'paint' && !decals.includes(key)) THREE.MeshStandardMaterial.prototype.copy.call(p, old);
+        carbon ? weave(new THREE.MeshPhysicalNodeMaterial(), key === 'carbon' ? 0.005 : 0.0025) : (rubber || key==='rims') ? wheelSurface(rubber) : new THREE.MeshPhysicalMaterial();
+      if (carbon) Object.assign(p, { metalness: key === 'carbon' ? 0.3 : 0, specularIntensity: key === 'carbon' ? 1 : 0.4, clearcoat: 1, clearcoatRoughness: 0.03 });
+      else if (!finishes && key !== 'paint' && !decals.includes(key)) THREE.MeshStandardMaterial.prototype.copy.call(p, old);
       p.name = key;
       const t = v.tune[key];
       if (t) Object.assign(p, { ...t, color: t.color ? new THREE.Color(t.color) : p.color, sheenColor: t.sheenColor ? new THREE.Color(t.sheenColor) : p.sheenColor });
       mats.set(key, p);
     }
     m.material = mats.get(key)!;
+    if (carbon) layCloth(m);
     if (v.id!=='sample' && ['screen','Glass','lens'].includes(key)) {
       configureGlass(m, m.material as THREE.MeshPhysicalMaterial, v.id);
     } else if (!m.material.transparent) m.layers.enable(geometryLayer);
@@ -131,7 +136,7 @@ async function prepare(v: Vehicle, onProgress?: (p: number) => void): Promise<Lo
     d?.node.quaternion.setFromAxisAngle(d.axis, d.angle * open).premultiply(d.shut);
   };
   const lamps = fitLamps(root,v.id);
-  const l = { v, root, surface, mats, box, lamps, finishes, swing, spots: findSpots(root, doors.map(d => d.node)) };
+  const l = { v, root, surface, mats, box, lamps, finishes, swing, screens, spots: findSpots(root, doors.map(d => d.node)) };
   loaded.set(v.id, l);
   return l;
 }
@@ -771,6 +776,7 @@ const exhaust = new THREE.Vector3();
 function updateLamps(l: Loaded) {
   const state = lighting[l.v.id];
   const flash = l.lamps(state,illuminated);
+  l.screens?.(state,flash.left,flash.right,doorsOpen.includes(true));
   pipeline.atmosphere(fx,env.id,environment.sun);
   spill.update(l.v.id,env.id,state,flash,flash.centers);
   const beam = state.beam;

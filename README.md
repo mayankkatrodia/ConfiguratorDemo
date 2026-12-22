@@ -10,7 +10,7 @@ A real-time 3D configurator for two cars, a motorcycle and a paint sample that r
 
 - **Exterior and Interior.** One switch moves between walking around the car and sitting in it. Inside, the camera stays at the driver's eye point and dragging turns your head. The cabin has its own fill light and exposure, because very little scene light reaches it.
 - **Use the car itself.** Dots on the vehicle open and close each door, step the headlights through off, daytime, low and high beam, and press the brake. A dot shows only when you can see that part.
-- **Vehicles.** The unbranded Khronos concept car (opening doors, two-tone body), the BMW M4 CSL (opening doors, full cabin, seat and accent colours), the Ducati Panigale V4 (no cabin, so no Interior switch) and a paint sample.
+- **Vehicles.** The unbranded Khronos concept car (opening doors, two-tone body), the BMW M4 CSL (opening doors, full cabin with lit displays, woven carbon, seat and accent colours), the Ducati Panigale V4 (no cabin, so no Interior switch) and a paint sample.
 - **Paint sample.** This shows a sculpted paint speed shape with a headlamp light bar, low and high beams, front, side and rear indicators and a wrap-around brake light. Pick one of nine materials (metallic flake, pearl tri-coat, colour-shift, candy, crystal flake, carbon fibre, brushed aluminium, chrome, solid), any colour, and a coating (gloss clear, ceramic, matte film or none). See [Paint sample materials](#paint-sample-materials).
 - **One menu.** The bar at the bottom lists what you can change: Paint, Wheels, Body, Seats, Lights and Scene. Each entry shows the current choice, opens one tray and points the camera at the right part. The tray never covers more than about half the stage, and the camera reframes above it.
 - **Technical settings stay out of the way.** Scene shows four places to choose from. Fog, exposure, lens effects and render quality sit behind **Advanced** in that tray.
@@ -131,6 +131,8 @@ The speed shape is generated in `src/shape.ts` as a parametric surface. Its UVs 
 - **Colour-shift** uses a thin-film (Fabry–Pérot) reflectance averaged over three wavelengths per channel, so the colour moves from green to blue to violet with viewing angle. **Pearl** adds thin-film iridescence ([Belcour and Barla 2017](https://belcour.github.io/blog/research/publication/2017/05/01/brdf-thin-film.html)) and pastel mica glints. **Candy** darkens its dye by the longer path through the layer at grazing angles (Beer–Lambert). **Crystal flake** uses sparse, large flakes with an interference tint, the effect of alumina-based pigments.
 - **Carbon fibre** is a 2×2 twill of 3 mm tows. Each tow bulges, dives under its neighbour and stretches the highlight across its fibres (anisotropic GGX), under a glossy resin coat. **Brushed aluminium** stretches its highlight across the brushing. Both fade their fine detail as it shrinks below a pixel, so they don't shimmer.
 
+The M4's roof, bonnet, splitter and cabin trim use the same weave. That model has no usable UVs there, so `layCloth` projects the cloth in metres along the axis each triangle faces.
+
 These are real-time approximations, not spectral or measured paint data.
 
 ## Run locally
@@ -154,6 +156,7 @@ src/audio.ts          Web Audio engine: start-up, idle/throttle loops, HRTF, rev
 src/hdr.worker.ts     worker: HDR fetch/decode, softboxes, sun detection, sun clamp
 src/lamps.ts          fitted vehicle light assemblies and individual circuits
 src/light-panel.ts    Lights, Scene and Advanced trays, scene defaults
+src/screens.ts        M4 dashboard displays, drawn live (indicators, beams, brake, open doors)
 src/spots.ts          clickable points on doors and lamps
 src/spill.ts          shared headlight projection and ground illumination
 src/atmosphere.ts     height fog and depth-limited scattering

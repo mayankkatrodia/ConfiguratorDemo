@@ -83,7 +83,8 @@ function body(material: THREE.Material) {
   const cap = grid(260, 180, (s, t, out) => { const E = pack(s); point(E, pack(t) * across(E), out); });
   // The base wall drops from the rim to the floor and flares out slightly, like the moulded lip on a real sample.
   const base = grid(260, 8, (s, t, out) => {
-    const side = s < 0.5 ? -1 : 1, k = s < 0.5 ? s * 2 : 2 - s * 2;
+    // Left side first: this direction makes the wall face outwards.
+    const side = s < 0.5 ? 1 : -1, k = s < 0.5 ? s * 2 : 2 - s * 2;
     const [E, X] = rim(k, side);
     point(E, X, out);
     const flare = 1 + 0.03 * t;

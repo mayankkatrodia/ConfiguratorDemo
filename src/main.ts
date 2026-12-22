@@ -242,10 +242,12 @@ const icons: Record<string, string> = {
   left: '<svg viewBox="0 0 24 24"><path d="M3 12l7-7v4h10v6H10v4z"/></svg>',
   hazard: '<svg viewBox="0 0 24 24"><path d="M12 3l10 17H2zM12 9.5l4.6 8H7.4z"/></svg>',
   right: '<svg viewBox="0 0 24 24"><path d="M21 12l-7-7v4H4v6h10v4z"/></svg>',
+  options: '<svg viewBox="0 0 24 24"><path d="M4 6h10m4 0h2M4 12h4m4 0h8M4 18h12m4 0h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>',
   brake: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/><path d="M5 5.5a9.5 9.5 0 0 0 0 13M19 5.5a9.5 9.5 0 0 1 0 13M12 9v3.5M12 15.2v.1"/></svg>',
 };
 const beamNames = { off: ['Off','Lights off'], drl: ['DRL','Daytime running lights'], low: ['Low','Low beam'], high: ['High','High beam'] };
 let paletteOpen = false;
+let sheetOpen = false;
 let activeView = 'Front';
 function bFocus(selector:string) { $(selector)?.focus({preventScroll:true}); }
 let section = 'Exterior';
@@ -429,7 +431,7 @@ function goTo(view: string, instant = false) {
   if (current.id==='sample' && view==='Side' && lighting.sample.signal==='right') to.x*=-1;
   if (camera.aspect < 1) {
     // Portrait stages keep the light dock and camera bar over the lower third: frame the subject above them.
-    const drop = 0.26 * to.distanceTo(tTo) * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+    const drop = 0.15 * to.distanceTo(tTo) * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
     to.y -= drop;
     tTo.y -= drop;
   }
@@ -532,6 +534,7 @@ function resize() {
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
   if (activeView) goTo(activeView,true);
+  placeSheet();
   dirty = true;
 }
 new ResizeObserver(resize).observe(canvas.parentElement!);
@@ -687,6 +690,7 @@ function renderDock() {
     button('right', 'Right', lamps.signal==='right', 'Right indicator') +
     button('brake', 'Brake', lamps.brake, 'Brake lights') +
     `<button data-dock="paint" aria-expanded="${paletteOpen}" title="Paint: ${colour.name}" aria-label="Paint: ${colour.name}" style="--sw:${colour.swatch}"><i class="dot"></i><span>Paint</span></button>` +
+    `<button data-dock="options" aria-expanded="${sheetOpen && section!=='Scene' && section!=='Lights'}" title="All options and price" aria-label="All options and price">${icons.options}<span>Options</span></button>` +
     `<div class="palette"${paletteOpen ? '' : ' hidden'}>${row(paint)}${look ? row(look) : ''}</div>`;
 }
 $('#dock').addEventListener('click', e => {
@@ -699,7 +703,15 @@ $('#dock').addEventListener('click', e => {
   const b = target.closest<HTMLButtonElement>('[data-dock]');
   if (!b) return;
   const key = b.dataset.dock!, lamps = lighting[current.id];
-  if (key==='paint') paletteOpen = !paletteOpen;
+  if (key==='options') {
+    const studio = document.body.classList.contains('studio');
+    if (studio) toggleStudio(false);
+    return setSheet(studio || !sheetOpen);
+  }
+  if (key==='paint') {
+    paletteOpen = !paletteOpen;
+    if (paletteOpen && sheetOpen) setSheet(false);
+  }
   else if (key==='beam') {
     lamps.beam = beams[(beams.indexOf(lamps.beam)+1) % beams.length];
     if (activeView==='Rear') goTo('Front');
@@ -720,14 +732,33 @@ $('#dock').addEventListener('click', e => {
   bFocus('#dock [data-dock="'+key+'"]');
 });
 const closePalette = () => { if (paletteOpen) { paletteOpen = false; renderDock(); } };
-addEventListener('keydown', e => { if (e.key==='Escape') closePalette(); });
+addEventListener('keydown', e => { if (e.key==='Escape') { closePalette(); if (sheetOpen) setSheet(false); } });
+// All options live in a sheet that opens above the bottom dock.
+function setSheet(open: boolean) {
+  sheetOpen = open;
+  document.body.classList.toggle('sheet', open);
+  if (open) { paletteOpen = false; placeSheet(); }
+  renderDock();
+}
+function placeSheet() {
+  if (!sheetOpen) return;
+  const top = $('#dock').getBoundingClientRect().top, header = $('.top').getBoundingClientRect().bottom;
+  const panel = $('.panel');
+  panel.style.bottom = Math.round(innerHeight - top + 10) + 'px';
+  panel.style.maxHeight = Math.max(220, Math.round(top - header - 20)) + 'px';
+}
+$('#closeSheet').addEventListener('click', () => setSheet(false));
 document.addEventListener('pointerdown', e => { if (!(e.target as Element).closest('#dock')) closePalette(); });
 function toggleStudio(open: boolean) {
   section = open ? 'Scene' : 'Exterior';
   renderPanel();
   $('#groups').scrollTop = 0;
 }
-$('#studio').addEventListener('click', () => toggleStudio(!document.body.classList.contains('studio')));
+$('#studio').addEventListener('click', () => {
+  const open = !(document.body.classList.contains('studio') && sheetOpen);
+  toggleStudio(open);
+  setSheet(open);
+});
 $('#closeStudio').addEventListener('click', () => toggleStudio(false));
 $('#groups').addEventListener('click', e => {
   const b=(e.target as HTMLElement).closest<HTMLButtonElement>('.lights-panel button, .scene-panel button');

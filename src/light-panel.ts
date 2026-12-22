@@ -11,9 +11,9 @@ export type Effects = {
 export function sceneDefaults(id:string, light:boolean): Effects {
   const base = {bloom:!light, portrait:false, polish:false, ev:0, fog:0, height:1.2, volume:true, mist:false, key:100};
   switch (id) {
-    case 'night': return {...base, fog:26, height:0.9, mist:!light, ev:0.3};
-    case 'sunset': return {...base, fog:4, height:1.6, ev:-0.1};
-    case 'lot': return {...base, height:3.2, bloom:false};
+    case 'night': return {...base, fog:26, height:0.9, mist:!light, ev:0.5};
+    case 'sunset': return {...base, fog:4, height:1.6, ev:0.4};
+    case 'lot': return {...base, height:3.2, bloom:false, ev:0.5};
     default: return {...base, polish:!light, height:0.6};
   }
 }

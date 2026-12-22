@@ -89,6 +89,7 @@ export function createEnvironment(scene: THREE.Scene, light: boolean) {
   const radius = uniform(60), height = uniform(2), rot = uniform(0), bgIntensity = uniform(1);
   const skyMat = new THREE.MeshBasicNodeMaterial({ side: THREE.BackSide, depthWrite: false });
   skyMat.toneMapped = false; // the panorama is already display-referred
+  skyMat.lights = false; // unlit: otherwise screen-space occlusion darkens the whole photo
   // Only the ground should have parallax. Keep the sky (in particular the
   // low solar disc) at infinity so orbiting does not move it relative to the sun.
   const groundDir = getGroundProjectedNormal(radius, height).normalize();
@@ -118,6 +119,7 @@ export function createEnvironment(scene: THREE.Scene, light: boolean) {
     try { return renderMirror(frame); } finally { frame.renderer.contextNode = previous; }
   };
   const floorMat = new THREE.MeshBasicNodeMaterial();
+  floorMat.lights = false;
   const fade = smoothstep(float(3), float(16), positionWorld.xz.length());
   const blurred = textureBicubic(reflection, float(0.12)).rgb; // slight blur reads as a polished epoxy floor
   const litFloor = studioColor.mul(mix(float(1.14),float(0.8),smoothstep(float(1),float(8),positionWorld.xz.length())));
@@ -125,6 +127,7 @@ export function createEnvironment(scene: THREE.Scene, light: boolean) {
   const floor = new THREE.Mesh(new THREE.CircleGeometry(40, 96), floorMat);
   floor.rotation.x = -Math.PI / 2;
   const backdropMat = new THREE.MeshBasicNodeMaterial({ side: THREE.BackSide });
+  backdropMat.lights = false;
   backdropMat.colorNode = studioColor.mul(mix(float(1),float(0.52),smoothstep(0,17,positionWorld.y)));
   const backdrop = new THREE.Mesh(new THREE.SphereGeometry(45, 32, 16), backdropMat);
   const studio = new THREE.Group();

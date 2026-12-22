@@ -18,9 +18,14 @@ import {
   uniform, mix, normalView, pass, vec2, vec3, vec4, mrt, output, velocity, velocityViewZ, metalness, roughness,
   screenUV, builtinAOContext, builtinIndirectSpecularContext, builtinIndirectDiffuseContext, builtinShadowContext,
   toneMapping, renderOutput, float, smoothstep, interleavedGradientNoise, screenCoordinate,
+  cameraViewMatrix, lightPosition, lightTargetPosition, positionWorld, step,
 } from 'three/tsl';
 
 export const geometryLayer = 1;
+
+// Lens glare spreads about 4% of the light and adds none (Jimenez 2014, "Next Generation Post Processing in
+// Call of Duty: Advanced Warfare"). No threshold, so nothing pops. The bloom node sums five blurs weighing 3 in total.
+const glare = 0.04;
 
 export type Look = { quality: Quality; bloom: boolean; portrait: boolean; rays: boolean; flare: boolean };
 
@@ -82,31 +87,40 @@ export function createPipeline(renderer: THREE.WebGPURenderer, scene: THREE.Scen
 
     const aa = traa(beauty.getTextureNode(), beauty.getTextureNode('depth'), beauty.getTextureNode('velocity'), camera);
     const color = (aa as unknown as { getTextureNode(): THREE.TextureNode }).getTextureNode();
-    const glow = bloom(color, 0.23, 0.24, 1.18);
+    const glow = bloom(color, 1, 0.5, 0);
     glow.setResolutionScale(light ? 0.35 : 0.6);
-    const flare = lensflare(glow, { ghostTint: vec3(0.85, 0.9, 1), threshold: float(2.5), ghostSamples: float(4), ghostSpacing: float(0.32), ghostAttenuationFactor: float(28), downSampleRatio: 4 });
+    const flare = lensflare(glow, { ghostTint: vec3(0.85, 0.9, 1), threshold: float(11), ghostSamples: float(4), ghostSpacing: float(0.32), ghostAttenuationFactor: float(28), downSampleRatio: 4 });
     const portrait = dof(color, beauty.getViewZNode(), focus, depthRange, 1.65) as unknown as THREE.Node<'vec4'>;
 
+    let lit: Quality | undefined; // materials rebuild only when the quality changes
     build = (look) => {
       const s = (t: { sample: (uv: THREE.Node) => THREE.Node }) => t.sample(screenUV) as THREE.Node<'vec4'>;
-      const occlusion = look.quality === 'Ultra' ? s(gi.getAONode()).r : look.quality === 'High' ? s(gtao.getTextureNode()).r : s(fast.getTextureNode()).r;
-      let ctx = builtinAOContext(occlusion);
-      if (look.quality !== 'Performance') {
-        // Single-ray SSR only approximates glossy lobes; on rough surfaces (satin paint, matte plastic) its noisy
-        // mirror hits over-brighten at grazing angles and TRAA smears them into haze. Fade it out there and let the
-        // prefiltered environment carry rough reflections. Premultiplied, so scaling rgb and coverage together is exact.
-        const glossy = smoothstep(0.5, 0.3, s(mr).g);
-        ctx = builtinIndirectSpecularContext(s(reflections.getTextureNode()).mul(glossy), ctx);
-        ctx = builtinShadowContext(s(contact.getTextureNode()).r, sun, ctx);
+      if (look.quality !== lit) {
+        const occlusion = look.quality === 'Ultra' ? s(gi.getAONode()).r : look.quality === 'High' ? s(gtao.getTextureNode()).r : s(fast.getTextureNode()).r;
+        let ctx = builtinAOContext(occlusion);
+        if (look.quality !== 'Performance') {
+          // Single-ray SSR only approximates glossy lobes; on rough surfaces (satin paint, matte plastic) its noisy
+          // mirror hits over-brighten at grazing angles and TRAA smears them into haze. Fade it out there and let the
+          // prefiltered environment carry rough reflections. Premultiplied, so scaling rgb and coverage together is exact.
+          const glossy = smoothstep(0.5, 0.3, s(mr).g);
+          ctx = builtinIndirectSpecularContext(s(reflections.getTextureNode()).mul(glossy), ctx);
+          // Where the sun only grazes a panel, the trace hits the next flat triangle of the same panel and draws
+          // hard-edged patches. Fade it out there; the ground is truly flat, so it keeps its shadow in low sun.
+          const toSun = cameraViewMatrix.transformDirection(lightPosition(sun).sub(lightTargetPosition(sun)));
+          const reliable = smoothstep(0.1, 0.3, s(normal).xyz.dot(toSun)).max(step(positionWorld.y, 0.01));
+          ctx = builtinShadowContext(mix(1, s(contact.getTextureNode()).r, reliable), sun, ctx);
+        }
+        if (look.quality === 'Ultra') ctx = builtinIndirectDiffuseContext(vec4(s(gi.getGINode()).rgb, 0), ctx);
+        beauty.contextNode = ctx;
+        beauty.needsUpdate = true; // the pass caches its context by version; without this a new quality waits for a reload
+        lit = look.quality;
       }
-      if (look.quality === 'Ultra') ctx = builtinIndirectDiffuseContext(vec4(s(gi.getGINode()).rgb, 0), ctx);
-      beauty.contextNode = ctx;
       const base = look.portrait ? portrait.rgb : color.rgb;
       // Ghosts only at night, from the lamps; in daylight they read as smudges on the paint.
-      let lit = look.bloom ? base.add(glow.rgb) : base;
-      if (look.bloom && look.flare) lit = lit.add(flare.getTextureNode().rgb.mul(0.3));
-      if (look.rays) lit = lit.add(uniform(sun.color).mul(rays.getTextureNode().r).mul(0.12));
-      return lit;
+      let image = look.bloom ? mix(base, glow.rgb.div(3), glare) : base;
+      if (look.bloom && look.flare) image = image.add(flare.getTextureNode().rgb.mul(0.07));
+      if (look.rays) image = image.add(uniform(sun.color).mul(rays.getTextureNode().r).mul(0.12));
+      return image;
     };
   } else {
     const geometry = pass(scene, camera, { samples: 0 });
@@ -121,14 +135,14 @@ export function createPipeline(renderer: THREE.WebGPURenderer, scene: THREE.Scen
     fast.samples.value = 12;
     fast.resolutionScale = 0.5;
     const color = beauty.getTextureNode();
-    const glow = bloom(color, 0.23, 0.24, 1.18);
+    const glow = bloom(color, 1, 0.5, 0);
     glow.setResolutionScale(light ? 0.35 : 0.6);
     const portrait = dof(color, beauty.getViewZNode(), focus, depthRange, 1.65) as unknown as THREE.Node<'vec4'>;
     const filtered = bilateralBlur(fast.getTextureNode(), undefined, 1, 0.22);
     build = (look) => {
       const base = look.portrait ? portrait.rgb : color.rgb;
       const shaded = base.mul(mix(1, filtered.getTextureNode().r, 0.78));
-      return look.bloom ? shaded.add(glow.rgb) : shaded;
+      return look.bloom ? mix(shaded, glow.rgb.div(3), glare) : shaded;
     };
   }
 

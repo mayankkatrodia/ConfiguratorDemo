@@ -62,7 +62,7 @@ For a quick alignment check, open **Scene**, select **Night**, **Lights → High
    - The sun direction is found from the brightest HDR pixel, and a soft shadow-mapped light is placed there, so the shadow matches the photo.
    - In the studio, a half-resolution TSL `reflector()` gives a slightly blurred glossy floor that fades into the backdrop.
    - An orthographic underside pass captures each loaded vehicle once. Multiple filtered height bands create close tyre contact and softer chassis shading.
-   - Screen-space contact shadows (WebGPU, High and Ultra) add the fine sun shadow under trim and tyres that the shadow map is too coarse for.
+   - Screen-space contact shadows (WebGPU, High and Ultra) add the fine sun shadow under trim and tyres that the shadow map is too coarse for. They fade out where the sun only grazes a panel, because there the trace hits the panel's own flat triangles and draws hard-edged patches.
    - Outdoor sun direction uses the HDR peak rotated into world space. The direct light replaces the brightest solar radiance in the environment to avoid double lighting.
 5. **Per-material tuning.** The downloaded models ship with flat, identical material values. A `tune` table in `src/vehicles.ts` sets carbon fibre, chrome, tyres, leather and lamps to believable roughness and metalness.
 6. **Paint samples and glass.** The colour and finish previews share the vehicle paint shader, always under the studio light. The window and windscreen use transmission with material-specific IOR and tint absorption. Thickness and IOR are visual approximations.
@@ -75,6 +75,8 @@ For a quick alignment check, open **Scene**, select **Night**, **Lights → High
 8. **Temporal anti-aliasing and supersampling.** TRAA resolves jittered frames into a supersampled image. On Ultra, a 1× display also renders at 1.5×. Rendering is on demand, but after the camera stops the frame keeps refining for about a second, then the GPU goes idle.
 9. **Material extensions.** Glass and the polycarbonate screen use physical dispersion (20 / Abbe number: soda-lime ≈ 58, polycarbonate ≈ 30). The Panigale seat uses Charlie sheen, so it reads as suede rather than plastic.
 10. **Lens and output.**
+    - **Lens glare** spreads 4% of the light and adds none, with no brightness threshold, following [Jimenez 2014](https://learnopengl.com/Guest-Articles/2022/Phys.-Based-Bloom). It softens lamps and chrome without washing out paint or lifting blacks.
+    - **Exposure** is set per scene: Studio 0, Night +0.5, Open lot +0.5, Golden hour +0.4 EV. Daylight highlights land near the top of the range with almost nothing clipped.
     - A gentle optical vignette and sub-quantisation sensor grain, which also dithers out gradient banding.
     - Lens-flare ghosts from the lamps at night only.
     - Volumetric god rays from the sun at golden hour.

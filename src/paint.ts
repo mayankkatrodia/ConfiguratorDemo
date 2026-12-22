@@ -8,7 +8,8 @@ function makeGrain() {
   const bytes = new Uint8Array(256*256*4);
   let seed = 471;
   for (let i=0;i<bytes.length;i+=4) {
-    seed = (Math.imul(seed,1664525)+1013904223) >>> 0;
+    // Xorshift: every byte is random. A linear congruential generator repeats its low byte on every row.
+    seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5;
     bytes[i] = seed >>> 24;
     bytes[i+1] = (seed >>> 16) & 255;
     bytes[i+2] = seed & 255;

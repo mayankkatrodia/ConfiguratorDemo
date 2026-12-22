@@ -10,12 +10,14 @@ export type Group = {
     | { kind: 'color'; material: string }
     | { kind: 'finish'; material: string }
     | { kind: 'glass'; material: string }
+    | { kind: 'material' }
+    | { kind: 'coat' }
     | { kind: 'accessory' };
   choices: Choice[];
 };
 
 export type Vehicle = {
-  id: 'car' | 'bike';
+  id: 'car' | 'bike' | 'sample';
   name: string;
   tagline: string;
   basePrice: number;
@@ -71,7 +73,29 @@ function body(bike: boolean): Group[] {
   ];
 }
 
-export const vehicles: Record<'car' | 'bike', Vehicle> = {
+export const vehicles: Record<Vehicle['id'], Vehicle> = {
+  sample:{
+    id:'sample',name:'Paint sample',tagline:'Speed shape  /  Finish library',basePrice:0,
+    file:'',yaw:0,length:1.8,split:{},tune:{},reference:'',specs:[],
+    groups:[
+      {id:'material',section:'Exterior',label:'Material',target:{kind:'material'},choices:[
+        {id:'metallic',name:'Metallic flake',price:0},{id:'pearl',name:'Pearl tri-coat',price:0},
+        {id:'chameleon',name:'Colour-shift',price:0},{id:'candy',name:'Candy',price:0},
+        {id:'crystal',name:'Crystal flake',price:0},{id:'carbon',name:'Carbon fibre',price:0},
+        {id:'brushed',name:'Brushed aluminium',price:0},{id:'chrome',name:'Chrome',price:0},
+        {id:'solid',name:'Solid',price:0}]},
+      {id:'paint',section:'Exterior',label:'Colour',target:{kind:'color',material:'paint'},choices:paints.map(c=>({...c,price:0}))},
+      {id:'coat',section:'Exterior',label:'Coating',target:{kind:'coat'},choices:[
+        {id:'gloss',name:'Gloss clear',price:0},{id:'ceramic',name:'Ceramic',price:0},
+        {id:'matte',name:'Matte film',price:0},{id:'bare',name:'No clear coat',price:0}]}
+    ],
+    views:{
+      Front:{pos:[1.55,0.78,1.75],target:[0,0.17,0]}, Side:{pos:[2.7,0.5,0],target:[0,0.17,0]},
+      Rear:{pos:[-1.45,0.72,-1.85],target:[0,0.17,0]}, Top:{pos:[0.01,3.3,0],target:[0,0,0]},
+      Detail:{pos:[0.62,0.5,0.5],target:[0.2,0.3,0.12]},
+      Beam:{pos:[5,2.2,5.2],target:[0,0.2,1.6]}
+    }
+  },
   car: {
     id:'car', name:'M4 Competition', tagline:'BMW  /  G82 Coupé', basePrice:84200,
     file:'models/m4.glb', yaw:0, length:4.79,

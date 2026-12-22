@@ -26,7 +26,7 @@ const grain = makeGrain();
 
 // The vehicles are stationary in their metre-scale world frame. Use the
 // unperturbed geometric normal for the blend, avoiding feedback at seams.
-function triplanar(scale: number) {
+export function triplanar(scale: number) {
   const p = positionWorld.mul(scale);
   const n = normalWorldGeometry;
   const power = n.pow2().pow2();

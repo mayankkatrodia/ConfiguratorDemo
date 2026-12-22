@@ -9,6 +9,8 @@ A real-time 3D configurator for a car and a motorcycle that runs in the browser.
 ## Features
 
 - Customize the BMW M4 Competition or Ducati Panigale V4. Choose paint, finish, rims, brake details, window tint, BMW graphics or a Ducati windscreen. The colour samples reflect finish changes.
+- **Paint sample.** A third option shows a sculpted paint speed shape with a headlamp light bar, low and high beams, front, side and rear indicators and a wrap-around brake light. Pick one of nine materials (metallic flake, pearl tri-coat, colour-shift, candy, crystal flake, carbon fibre, brushed aluminium, chrome, solid), any colour, and a coating (gloss clear, ceramic, matte film or none). See [Paint sample materials](#paint-sample-materials).
+- **Light and paint dock.** Icon buttons above the camera bar switch the headlamps (off, DRL, low, high), left and right indicators, hazards and brake lights, and open a palette of colours and finishes, for every vehicle.
 - **Vehicle first.** The viewport shows only the vehicle and the camera bar, and the side panel opens on paint. Scene, lights and quality controls sit behind the **Studio** button, with **← Configurator** to return.
 - In **Studio → Lights**, choose off, daytime running lights, dipped or high beam, left and right indicators, hazards, brake lamps and car reverse lamps. Sides are relative to the driver or rider. Tail lights follow the headlights.
 - In **Studio → Scene**, pick the environment (Studio, Night, Open lot, Golden hour) and control fog density and height, volumetric lights, six-way mist, key light or sunlight, exposure, lens glow, depth of field and indoor floor polish. Reset applies only to the current scene. Each environment keeps its own adjustments during the session.
@@ -111,6 +113,16 @@ The optional **Six-way mist** adapts [Unity's six-way smoke lighting](https://un
 
 The lower-cost preset for coarse pointers or four or fewer logical cores uses 16 volume samples instead of 36 and starts on the High quality preset. Bloom, stronger floor polish and six-way mist start disabled on this preset. At zero fog density the shader skips the volume integration.
 
+### Paint sample materials
+
+The speed shape is generated in `src/shape.ts` as a parametric surface. Its UVs are in metres and its tangents run nose to tail, so every pattern has a real size and a fixed direction. The materials in `src/finishes.ts` share one colour and one clear coat. The coat has orange peel, and ceramic and matte versions.
+
+- **Flake sparkle** (metallic, pearl, colour-shift, candy, crystal). Each grid cell holds flakes with random tilts. The number of flakes that reflect the key light into the camera is drawn from a binomial-style count, following [Deliot and Belcour 2023](https://arxiv.org/abs/2306.05051). Up close you see single glints; farther away they merge into the smooth highlight instead of flickering. Glints come from the key light only, not from the environment map ([Kneiphof and Klein 2025](https://arxiv.org/abs/2507.02674) handle that case).
+- **Colour-shift** uses a thin-film (Fabry–Pérot) reflectance averaged over three wavelengths per channel, so the colour moves from green to blue to violet with viewing angle. **Pearl** adds thin-film iridescence ([Belcour and Barla 2017](https://belcour.github.io/blog/research/publication/2017/05/01/brdf-thin-film.html)) and pastel mica glints. **Candy** darkens its dye by the longer path through the layer at grazing angles (Beer–Lambert). **Crystal flake** uses sparse, large flakes with an interference tint, the effect of alumina-based pigments.
+- **Carbon fibre** is a 2×2 twill of 3 mm tows. Each tow bulges, dives under its neighbour and stretches the highlight across its fibres (anisotropic GGX), under a glossy resin coat. **Brushed aluminium** stretches its highlight across the brushing. Both fade their fine detail as it shrinks below a pixel, so they don't shimmer.
+
+These are real-time approximations, not spectral or measured paint data.
+
 ## Run locally
 
 ```powershell
@@ -134,6 +146,8 @@ src/spill.ts          shared headlight projection and ground illumination
 src/atmosphere.ts     height fog and depth-limited scattering
 src/mist.ts           six-axis directional mist textures
 src/paint.ts          triplanar paint, wheel materials and finish previews
+src/shape.ts          parametric paint speed shape with its lamp lenses
+src/finishes.ts       paint sample materials: flake glints, interference, candy, carbon, brushed metal
 src/occlusion.ts      render pipeline: pre-pass, SSGI/GTAO/SSR/contact shadows, TRAA, lens, HDR output
 src/vehicles.ts       catalogue: options, prices, material targets, accessory placement, camera views
 src/environments.ts   studio / ground-projected environments, worker HDR loading, reflective floor

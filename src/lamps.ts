@@ -9,18 +9,19 @@ export type Lighting = {
   reverse: boolean;
 };
 
-export function readLighting(p: URLSearchParams, bike: boolean): Lighting {
+export function readLighting(p: URLSearchParams, noReverse: boolean): Lighting {
   return {
     beam: beams.find(v=>v===p.get('beam')) ?? 'low',
     signal: signals.find(v=>v===p.get('signal')) ?? 'off',
     brake: p.get('brake')==='1',
-    reverse: !bike && p.get('reverse')==='1',
+    reverse: !noReverse && p.get('reverse')==='1',
   };
 }
 
 // The downloaded meshes combine both sides. Trace the lens contours once in
 // the normalized frame instead of illuminating the entire shared material.
-export function fitLamps(root: THREE.Group, bike: boolean) {
+export function fitLamps(root: THREE.Group, kind: 'car' | 'bike' | 'sample') {
+  const bike = kind === 'bike';
   const parts = new THREE.Group();
   parts.name = 'Light assemblies';
   const channels = {
@@ -55,8 +56,16 @@ export function fitLamps(root: THREE.Group, bike: boolean) {
     lamp.name = channel;
     parts.add(lamp);
   }
+  // The speed shape models its own lenses; only wire them to their circuits.
+  if (kind === 'sample') root.traverse(o => {
+    const circuit = o.userData.lamp as Circuit | undefined;
+    if (!circuit) return;
+    (o as THREE.Mesh).material = channels[circuit];
+    const center = new THREE.Box3().setFromObject(o).getCenter(new THREE.Vector3());
+    if (center.x > 0 && (circuit === 'dipped' || circuit === 'main')) centers[circuit === 'dipped' ? 'low' : 'high'].copy(center);
+  });
   // Looking forward along +Z, the driver's left is +X.
-  for (const side of [1,-1]) {
+  if (kind !== 'sample') for (const side of [1,-1]) {
     const turn = side===1 ? 'left' : 'right';
     if (bike) {
       strip(turn,[93],side,false,[0.268,1.09],[0.341,1.105],0.005);

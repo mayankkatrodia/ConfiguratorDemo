@@ -1,4 +1,6 @@
-import { fitLamps, readLighting, type Lighting } from './lamps';
+import { fitLamps, readLighting, beams, type Lighting } from './lamps';
+import { buildShape } from './shape';
+import { createFinishes, type Finishes, type FinishId } from './finishes';
 import { createSpill } from './spill';
 import { lightsPanel, scenePanel, sceneDefaults, type Effects, type Quality } from './light-panel';
 import { alignRearWheel, configureGlass, optics, sharpDecal } from './model';
@@ -61,12 +63,14 @@ function loadGLTF(url: string, onProgress?: (p: number) => void) {
 }
 
 type FinishMaterial = THREE.MeshPhysicalMaterial | THREE.MeshPhysicalNodeMaterial;
-type Loaded = { lamps:ReturnType<typeof fitLamps>; v: Vehicle; root: THREE.Group; surface: ReturnType<typeof automotivePaint>; mats: Map<string, FinishMaterial>; box: THREE.Box3 };
+type Loaded = { lamps:ReturnType<typeof fitLamps>; v: Vehicle; root: THREE.Group; surface: ReturnType<typeof automotivePaint>; mats: Map<string, FinishMaterial>; box: THREE.Box3; finishes?: Finishes };
 const loaded = new Map<string, Loaded>();
 
 async function prepare(v: Vehicle, onProgress?: (p: number) => void): Promise<Loaded> {
   if (loaded.has(v.id)) return loaded.get(v.id)!;
-  const src = await loadGLTF(v.file, onProgress);
+  // The paint sample is generated, not downloaded; its finishes are complete node materials.
+  const finishes = v.id === 'sample' ? createFinishes(environment.sun) : undefined;
+  const src = finishes ? buildShape(finishes.materials.metallic) : await loadGLTF(v.file, onProgress);
   if (loaded.has(v.id)) return loaded.get(v.id)!;
   const root = new THREE.Group();
   root.add(src);
@@ -89,23 +93,23 @@ async function prepare(v: Vehicle, onProgress?: (p: number) => void): Promise<Lo
   const mats = new Map<string, FinishMaterial>();
   src.traverse((o) => {
     const m = o as THREE.Mesh;
-    if (!m.isMesh) return;
+    if (!m.isMesh || m.userData.lamp) return;
     m.castShadow = true;
     m.receiveShadow = true;
     const old = m.material as THREE.MeshStandardMaterial;
     const key = v.split[m.name] ?? (['body_red_paint','body_red_paint.005','body_red_paint.001'].includes(old.name) ? 'paint' : old.name);
     if (!mats.has(key)) {
       const rubber = key==='rubber_tyre' || key==='Meshesm8rim0011Mtl';
-      const p = key === 'paint' ? surface.paint : decals.includes(key) ? sharpDecal(old) :
+      const p = finishes ? old as FinishMaterial : key === 'paint' ? surface.paint : decals.includes(key) ? sharpDecal(old) :
         (rubber || key==='rims') ? wheelSurface(rubber) : new THREE.MeshPhysicalMaterial();
-      if (key !== 'paint' && !decals.includes(key)) THREE.MeshStandardMaterial.prototype.copy.call(p, old);
+      if (!finishes && key !== 'paint' && !decals.includes(key)) THREE.MeshStandardMaterial.prototype.copy.call(p, old);
       p.name = key;
       const t = v.tune[key];
       if (t) Object.assign(p, { ...t, color: t.color ? new THREE.Color(t.color) : p.color, sheenColor: t.sheenColor ? new THREE.Color(t.sheenColor) : p.sheenColor });
       mats.set(key, p);
     }
     m.material = mats.get(key)!;
-    if (key === 'screen' || key === 'Mesheswindows1Mtl') {
+    if (v.id!=='sample' && (key === 'screen' || key === 'Mesheswindows1Mtl')) {
       configureGlass(m, m.material as THREE.MeshPhysicalMaterial, v.id);
     } else if (!m.material.transparent) m.layers.enable(geometryLayer);
   });
@@ -120,7 +124,7 @@ async function prepare(v: Vehicle, onProgress?: (p: number) => void): Promise<Lo
     root.add(radiator);
   }
   root.add(groundShadow(renderer, root, v.length));
-  const l = { v, root, surface, mats, box, lamps: fitLamps(root,v.id==="bike") };
+  const l = { v, root, surface, mats, box, lamps: fitLamps(root,v.id), finishes };
   loaded.set(v.id, l);
   return l;
 }
@@ -134,6 +138,11 @@ function tweenColor(c: THREE.Color, hex: string) {
 function applyChoice(l: Loaded, g: Group, ch: Choice) {
   dirty = true;
   const t = g.target;
+  if (t.kind === 'material') {
+    (l.root.getObjectByName('Shape body') as THREE.Mesh).material = l.finishes!.materials[ch.id as FinishId];
+    return;
+  }
+  if (t.kind === 'coat') return l.finishes!.setCoat(ch.id);
   if (t.kind === 'accessory') {
     const decals = l.mats.get('Mesheslivery1Mtl');
     const panel = l.root.getObjectByName('Object_28') as THREE.Mesh;
@@ -155,12 +164,14 @@ function applyChoice(l: Loaded, g: Group, ch: Choice) {
 
 // ---------- state ----------
 type State = Record<string, Record<string, string>>;
-const state: State = { car: {}, bike: {} };
+const state: State = { car: {}, bike: {}, sample: {} };
 for (const v of Object.values(vehicles)) for (const g of v.groups) state[v.id][g.id] = g.choices[0].id;
+state.sample.paint='black';
 let current: Vehicle = vehicles.car;
 let env = envs[0];
 let activeEnvironment = env;
 const lighting:Record<Vehicle['id'],Lighting> = {
+  sample:readLighting(new URLSearchParams(),true),
   car:readLighting(new URLSearchParams(),false), bike:readLighting(new URLSearchParams(),true)
 };
 const scenes = new Map<string,Effects>(envs.map(e=>[e.id,sceneDefaults(e.id,light)]));
@@ -176,10 +187,10 @@ let illuminated = true;
 // URL hash holds the full build, so a link reproduces it: #car&paint=blue&rims=black
 function readHash() {
   const p = new URLSearchParams(location.hash.slice(1));
-  const id = p.has('bike') ? 'bike' : 'car';
+  const id = p.has('sample') ? 'sample' : p.has('bike') ? 'bike' : 'car';
   const view = p.get('view');
   activeView = view && Object.hasOwn(vehicles[id].views,view) ? view : 'Front';
-  lighting[id] = readLighting(p,id==='bike');
+  lighting[id] = readLighting(p,id!=='car');
   env = envs.find(e=>e.id===p.get('env')) ?? envs[0];
   const base = sceneDefaults(env.id,light);
   const flag=(name:string, fallback:boolean)=>p.has(name)?p.get(name)==='1':fallback;
@@ -225,20 +236,30 @@ const choiceOf = (v: Vehicle, g: Group) => g.choices.find((c) => c.id === state[
 const total = (v: Vehicle) => v.groups.reduce((s, g) => s + choiceOf(v, g).price, v.basePrice);
 
 // ---------- UI ----------
+const icons: Record<string, string> = {
+  beam: '<svg viewBox="0 0 24 24"><path d="M11 5C6 5 3 8 3 12s3 7 8 7c1.6 0 2.5-3 2.5-7S12.6 5 11 5zM16.5 8H21M16.5 12H21M16.5 16H21"/></svg>',
+  left: '<svg viewBox="0 0 24 24"><path d="M3 12l7-7v4h10v6H10v4z"/></svg>',
+  hazard: '<svg viewBox="0 0 24 24"><path d="M12 3l10 17H2zM12 9.5l4.6 8H7.4z"/></svg>',
+  right: '<svg viewBox="0 0 24 24"><path d="M21 12l-7-7v4H4v6h10v4z"/></svg>',
+  brake: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/><path d="M5 5.5a9.5 9.5 0 0 0 0 13M19 5.5a9.5 9.5 0 0 1 0 13M12 9v3.5M12 15.2v.1"/></svg>',
+};
+const beamNames = { off: ['Off','Lights off'], drl: ['DRL','Daytime running lights'], low: ['Low','Low beam'], high: ['High','High beam'] };
+let paletteOpen = false;
 let activeView = 'Front';
 function bFocus(selector:string) { $(selector)?.focus({preventScroll:true}); }
 let section = 'Exterior';
 let samples: ReturnType<typeof createPaintSamples> | undefined;
 function updateChips() {
   const paint = current.groups.find(g=>g.id==='paint')!;
-  const finish = current.groups.find(g=>g.id==='finish')!;
-  samples?.(paint.choices.map(c=>c.swatch!),finish.choices.map(c=>c.id),
-    choiceOf(current,paint).swatch!,choiceOf(current,finish).id)
+  const finish = current.groups.find(g=>g.id==='finish');
+  samples?.(paint.choices.map(c=>c.swatch!),finish?.choices.map(c=>c.id) ?? [],
+    choiceOf(current,paint).swatch!,finish ? choiceOf(current,finish).id : 'gloss')
     .catch(error => console.warn('Paint preview unavailable',error));
 }
 
 function renderPanel() {
   const v = current;
+  document.body.classList.toggle('sample', v.id==='sample');
   const colorCount = v.groups.find(g=>g.id==='paint')!.choices.length;
   $('#name').textContent = v.name;
   $('#tagline').textContent = v.tagline;
@@ -264,7 +285,7 @@ function renderPanel() {
         <div class="${swatches ? 'swatches' : 'pills'}">${g.choices
           .map((c,i) => `<button data-group="${g.id}" data-choice="${c.id}" aria-pressed="${c.id === sel.id}" title="${c.name}${c.price ? ` +${fmt.format(c.price)}` : ''}" aria-label="${c.name}"
             ${c.swatch ? `style="--sw:${c.swatch}"` : ''}>${g.id==='paint' || g.id==='finish' ? `<canvas width="128" height="128" aria-hidden="true" data-chip="${i+(g.id==='finish'?colorCount:0)}"></canvas>` : ''}${swatches ? '' : `${c.name}<small>${c.price ? `+${fmt.format(c.price)}` : 'Included'}</small>`}</button>`)
-          .join('')}</div>${g.target.kind === 'glass' ? `<small class="optics">${optics[v.id].label} · IOR ${optics[v.id].ior}</small>` : ''}</fieldset>`;
+          .join('')}</div>${g.target.kind === 'glass' && v.id!=='sample' ? `<small class="optics">${optics[v.id].label} · IOR ${optics[v.id].ior}</small>` : ''}</fieldset>`;
     })
     .join('');
   refreshControls();
@@ -292,14 +313,17 @@ $('#tabs').addEventListener('click', (e) => {
 $('#groups').addEventListener('click', (e) => {
   const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-choice]');
   if (!b) return;
-  const g = current.groups.find((x) => x.id === b.dataset.group)!;
-  state[current.id][g.id] = b.dataset.choice!;
+  choose(b.dataset.group!, b.dataset.choice!);
+  bFocus('#groups [data-group="'+b.dataset.group+'"][aria-pressed=true]');
+});
+function choose(group: string, choice: string) {
+  const g = current.groups.find((x) => x.id === group)!;
+  state[current.id][g.id] = choice;
   const l = loaded.get(current.id);
   if (l) applyChoice(l, g, choiceOf(current, g));
   writeHash();
   renderPanel();
-  bFocus('[data-group="'+g.id+'"][aria-pressed=true]');
-});
+}
 
 $('#views').addEventListener('click', (e) => {
   const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-view]');
@@ -310,7 +334,7 @@ $('#switch').addEventListener('click', (e) => {
   const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-vehicle]');
   if (b && b.dataset.vehicle !== current.id) {
     if (activeView!=='Beam') activeView='Front';
-    show(vehicles[b.dataset.vehicle as 'car' | 'bike']);
+    show(vehicles[b.dataset.vehicle as Vehicle['id']]);
   }
 });
 
@@ -401,6 +425,13 @@ function goTo(view: string, instant = false) {
   const verticalFit = bike ? (shortStage ? 1.18 : 0.94) : (shortStage ? 0.94 : 0.72);
   const k = Math.max(verticalFit, (bike ? 1.04 : 1.21) / camera.aspect);
   const to = new THREE.Vector3(...vw.pos).sub(tTo).multiplyScalar(k).add(tTo);
+  if (current.id==='sample' && view==='Side' && lighting.sample.signal==='right') to.x*=-1;
+  if (camera.aspect < 1) {
+    // Portrait stages keep the light dock and camera bar over the lower third: frame the subject above them.
+    const drop = 0.26 * to.distanceTo(tTo) * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+    to.y -= drop;
+    tTo.y -= drop;
+  }
   controls.minDistance = view==='Detail' ? 0.55 : 1.2;
   activeView = view;
   if (!instant) writeHash();
@@ -486,7 +517,7 @@ async function show(v: Vehicle) {
   // Once the first vehicle is on screen, warm the other model and scenes in idle time.
   const idle = window.requestIdleCallback ?? ((f: () => void) => setTimeout(f, 300));
   idle(() => {
-    for (const o of Object.values(vehicles)) loadGLTF(o.file).catch(() => {});
+    for (const o of Object.values(vehicles)) if (o.file) loadGLTF(o.file).catch(() => {});
     prefetchEnvironments();
   });
   bar.style.transform = 'scaleX(0)';
@@ -616,7 +647,7 @@ function updateLamps(l: Loaded) {
   const state = lighting[l.v.id];
   const flash = l.lamps(state,illuminated);
   pipeline.atmosphere(fx,env.id,environment.sun);
-  spill.update(l.v.id==='bike',env.id,state,flash,flash.centers);
+  spill.update(l.v.id,env.id,state,flash,flash.centers);
   const beam = state.beam;
   for (const [key,m] of l.mats) {
     const running = key==='Meshesled111Mtl' || key==='Material.037';
@@ -633,9 +664,63 @@ function updateLamps(l: Loaded) {
 }
 
 function refreshControls() {
-  if (section==='Lights') $('#groups').innerHTML = lightsPanel(current.id==='bike',lighting[current.id]);
+  renderDock();
+  if (section==='Lights') $('#groups').innerHTML = lightsPanel(current.id!=='car',lighting[current.id]);
   if (section==='Scene') $('#groups').innerHTML = scenePanel(env,fx,quality,backend);
 }
+// ---------- quick dock: lights, indicators and paint on the stage ----------
+function renderDock() {
+  const lamps = lighting[current.id];
+  const paint = current.groups.find(g=>g.id==='paint')!;
+  const look = current.groups.find(g=>g.id==='material' || g.id==='finish');
+  const button = (key: string, label: string, pressed: boolean, title = label) =>
+    `<button data-dock="${key}" aria-pressed="${pressed}" title="${title}" aria-label="${title}">${icons[key]}<span>${label}</span></button>`;
+  const row = (g: Group) => `<div class="palette-row" role="group" aria-label="${g.label}">${g.choices.map(c =>
+    `<button data-group="${g.id}" data-choice="${c.id}" aria-pressed="${c.id===choiceOf(current,g).id}" title="${c.name}" aria-label="${c.name}"${c.swatch ? ` style="--sw:${c.swatch}">` : `>${c.name}`}</button>`).join('')}</div>`;
+  const [beamShort, beamLong] = beamNames[lamps.beam];
+  const colour = choiceOf(current, paint);
+  $('#dock').innerHTML =
+    button('beam', beamShort, lamps.beam!=='off', 'Headlamps: '+beamLong+'. Click for the next mode') +
+    button('left', 'Left', lamps.signal==='left', 'Left indicator') +
+    button('hazard', 'Hazard', lamps.signal==='hazard', 'Hazard lights') +
+    button('right', 'Right', lamps.signal==='right', 'Right indicator') +
+    button('brake', 'Brake', lamps.brake, 'Brake lights') +
+    `<button data-dock="paint" aria-expanded="${paletteOpen}" title="Paint: ${colour.name}" aria-label="Paint: ${colour.name}" style="--sw:${colour.swatch}"><i class="dot"></i><span>Paint</span></button>` +
+    `<div class="palette"${paletteOpen ? '' : ' hidden'}>${row(paint)}${look ? row(look) : ''}</div>`;
+}
+$('#dock').addEventListener('click', e => {
+  const target = e.target as HTMLElement;
+  const pick = target.closest<HTMLButtonElement>('[data-choice]');
+  if (pick) {
+    choose(pick.dataset.group!, pick.dataset.choice!);
+    return bFocus('#dock [data-group="'+pick.dataset.group+'"][aria-pressed=true]');
+  }
+  const b = target.closest<HTMLButtonElement>('[data-dock]');
+  if (!b) return;
+  const key = b.dataset.dock!, lamps = lighting[current.id];
+  if (key==='paint') paletteOpen = !paletteOpen;
+  else if (key==='beam') {
+    lamps.beam = beams[(beams.indexOf(lamps.beam)+1) % beams.length];
+    if (activeView==='Rear') goTo('Front');
+  } else if (key==='brake') {
+    lamps.brake = !lamps.brake;
+    if (lamps.brake && activeView!=='Rear') goTo('Rear');
+  } else {
+    lamps.signal = lamps.signal===key ? 'off' : key as Lighting['signal'];
+    blinkStart = performance.now();
+    illuminated = true;
+  }
+  if (key!=='paint') {
+    const l = loaded.get(current.id);
+    if (l) updateLamps(l);
+    writeHash();
+  }
+  refreshControls();
+  bFocus('#dock [data-dock="'+key+'"]');
+});
+const closePalette = () => { if (paletteOpen) { paletteOpen = false; renderDock(); } };
+addEventListener('keydown', e => { if (e.key==='Escape') closePalette(); });
+document.addEventListener('pointerdown', e => { if (!(e.target as Element).closest('#dock')) closePalette(); });
 function toggleStudio(open: boolean) {
   section = open ? 'Scene' : 'Exterior';
   renderPanel();

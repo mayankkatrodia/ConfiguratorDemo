@@ -64,12 +64,13 @@ export function createSpill(scene: THREE.Scene) {
   plane.position.y = 0.003;
   plane.renderOrder = 3;
   scene.add(plane);
-  function update(bike:boolean, mode:string, state:Lighting, flash:{left:boolean;right:boolean},
+  function update(kind:'car'|'bike'|'sample', mode:string, state:Lighting, flash:{left:boolean;right:boolean},
     centers:{low:THREE.Vector3;high:THREE.Vector3}) {
     lowLens.value.copy(centers.low);
     highLens.value.copy(centers.high);
-    tailZ.value = bike ? 0.925 : 2.21;
-    tailX.value = bike ? 0.04 : 0.62;
+    const bike = kind!=='car';
+    tailZ.value = kind==='car' ? 2.21 : kind==='bike' ? 0.925 : 0.9;
+    tailX.value = kind==='car' ? 0.62 : kind==='bike' ? 0.04 : 0.2;
     gain.value = mode==='night' ? 0.8 : mode==='studio' ? 0.52 : mode==='sunset' ? 0.22 : 0.09;
     dipped.value = state.beam==='low'||state.beam==='high' ? (bike?36:60) : 0;
     main.value = state.beam==='high' ? (bike?84:145) : 0;
@@ -77,6 +78,8 @@ export function createSpill(scene: THREE.Scene) {
     reverse.value = state.reverse ? 0.11 : 0;
     left.value = Number(flash.left);
     right.value = Number(flash.right);
+    // The sample's lenses are a fraction of a headlamp's size.
+    if (kind==='sample') { dipped.value*=0.35; main.value*=0.35; }
     plane.visible = !!(dipped.value||tail.value||reverse.value||flash.left||flash.right);
   }
   return {update, project, lowLens, dipped, density, height, tailZ, tailX, rearColor};

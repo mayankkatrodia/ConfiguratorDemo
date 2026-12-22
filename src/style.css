@@ -57,6 +57,8 @@ legend span {float:right;font-size:13px;color:var(--muted);font-weight:450}
 .swatches button {flex:0 1 42px;aspect-ratio:1;border-radius:50%;background:linear-gradient(155deg,#fff7,transparent 45%,#0003),var(--sw);box-shadow:inset 0 0 0 1px #0001}
 .swatches [aria-pressed=true] {box-shadow:0 0 0 3px white,0 0 0 5px var(--ink)}
 .swatches button:hover {transform:translateY(-3px)}
+.group-material .pills {flex-wrap:wrap}
+.group-material .pills button {flex:1 1 30%}
 .pills button {flex:1;border:1px solid #dbdde1;border-radius:12px;padding:13px 2px;font-size:13px}
 .pills [aria-pressed=true] {border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink);background:#f6f7f8}
 small {display:block;margin-top:4px}
@@ -299,3 +301,33 @@ body[aria-busy] .env-grid [aria-pressed=true] {cursor:progress;box-shadow:inset 
 @media(max-height:540px){.rev{width:62px;height:62px;bottom:46px}.rev kbd{display:none}}
 body.studio .tabs {justify-content:flex-start;gap:28px}
 @media(max-width:820px) and (orientation:portrait), (max-width:650px) {body.studio #tagline {display:none}}
+body.sample :is(.price,.credits,.specs,#sound),body.sample:not(.studio) .tabs {display:none}
+@media(max-width:950px){.segmented button {min-width:0;padding-inline:10px}#studio span,#share span {display:none}}
+@media(max-width:480px){.segmented button{padding-inline:7px}}
+@media(max-width:365px){.segmented button{padding-inline:4px}#studio{min-width:29px;width:29px}}
+@media(max-width:820px) and (orientation:portrait), (max-width:650px) {
+ body.sample:not(.studio) .groups {display:flex;flex-direction:column}
+ body.sample .group {flex:none;margin-top:10px;padding-bottom:10px}
+ body.sample .group legend {margin-bottom:8px}
+ body.sample .group-finish small {display:none}
+}
+
+/* Quick dock: lights, indicators and paint above the camera bar */
+.dock {position:absolute;bottom:calc(100% + 10px);left:50%;transform:translateX(-50%);display:flex;gap:2px;padding:4px;border-radius:20px;background:var(--glass);color:var(--text);backdrop-filter:blur(16px);box-shadow:0 3px 18px #1112,inset 0 0 0 1px #ffffff21}
+.dock > button {display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:56px;min-height:52px;padding:5px 6px;border-radius:16px;font-size:11px;font-weight:600;color:var(--muted)}
+.dock svg {width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}
+.dock > [aria-pressed=true],.dock > [aria-expanded=true] {color:var(--text);background:var(--surface)}
+.dock [data-dock=beam][aria-pressed=true] svg {color:#2f72e8}
+.dock :is([data-dock=left],[data-dock=right],[data-dock=hazard])[aria-pressed=true] svg {color:#f0960a;fill:#f0960a55;animation:blink .8s steps(1) infinite}
+.dock [data-dock=brake][aria-pressed=true] svg {color:#e0322a}
+.dock .dot {width:21px;height:21px;border-radius:50%;background:var(--sw);box-shadow:inset 0 0 0 1px #0003,inset -3px -4px 6px #0005}
+.palette {position:absolute;bottom:calc(100% + 8px);left:50%;transform:translateX(-50%);display:grid;gap:10px;padding:12px;width:max-content;max-width:min(92vw,470px);white-space:normal;border-radius:18px;background:var(--glass);backdrop-filter:blur(16px);box-shadow:0 6px 24px #1113,inset 0 0 0 1px #ffffff21}
+.palette[hidden] {display:none}
+.palette-row {display:flex;flex-wrap:wrap;justify-content:center;gap:7px}
+.dock .palette-row button {min-height:34px;padding:0 12px;border-radius:17px;font-size:12px;color:var(--text);border:1px solid var(--line)}
+.dock .palette-row button[style] {width:34px;padding:0;border:0;background:var(--sw);box-shadow:inset 0 0 0 1px #0003,inset -3px -4px 7px #0005}
+.dock .palette-row [aria-pressed=true] {outline:2px solid var(--text);outline-offset:2px}
+.dock .palette-row button:not([style])[aria-pressed=true] {background:var(--surface)}
+@keyframes blink {50% {opacity:.25}}
+@media (prefers-reduced-motion: reduce) {.dock svg {animation:none !important}}
+@media (max-width:480px),(max-height:540px) {.dock > button {min-width:46px;min-height:46px;padding:3px;font-size:10px}.dock svg{width:19px;height:19px}}

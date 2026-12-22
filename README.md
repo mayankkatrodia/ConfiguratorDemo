@@ -1,6 +1,6 @@
 # Vehicle Configurator: WebGPU demo
 
-A real-time 3D configurator for two cars, a motorcycle and a paint sample that runs in the browser. You can pick paint, finish, wheels and accessories, change the scene (Studio, Night, Open lot, Golden hour), see the price update as you go, and share your build as a link.
+A real-time 3D configurator for two cars, a motorcycle and a paint sample that runs in the browser. You can sit inside the cars, open doors and switch lamps by clicking them, pick paint, wheels and trim, change the scene (Studio, Night, Open lot, Golden hour), see the price update as you go, and share your build as a link.
 
 **Live demo:** https://mayankkatrodia.github.io/ConfiguratorDemo/ (GitHub Pages; deployed on every push to `main`)
 
@@ -8,27 +8,29 @@ A real-time 3D configurator for two cars, a motorcycle and a paint sample that r
 
 ## Features
 
-- **Concept car.** The main showcase is the unbranded Khronos concept car, with opening doors, a full cabin, two-tone body and interior trim colours.
-- Customize the BMW M4 Competition or Ducati Panigale V4. Choose paint, finish, rims, brake details, window tint, BMW graphics or a Ducati windscreen. The colour samples reflect finish changes and are always lit by the neutral studio, so colours compare the same way in every scene.
-- **Paint sample.** A third option shows a sculpted paint speed shape with a headlamp light bar, low and high beams, front, side and rear indicators and a wrap-around brake light. Pick one of nine materials (metallic flake, pearl tri-coat, colour-shift, candy, crystal flake, carbon fibre, brushed aluminium, chrome, solid), any colour, and a coating (gloss clear, ceramic, matte film or none). See [Paint sample materials](#paint-sample-materials).
-- **Everything at the bottom.** The vehicle fills the screen. An icon dock above the camera bar switches the headlamps (off, DRL, low, high), left and right indicators, hazards and brake lights. **Options**, which carries the current paint colour, opens paint, wheels and accessories, and **Scene** opens environment, lights and render quality.
-- **The vehicle stays in view.** Options and Scene open as a low tray of at most half the stage, and the camera reframes so the vehicle sits in the free area above it. Closing the tray restores the view.
-- **Name, price and summary** are always on the stage. The summary shows a picture of the build, specs and each option with its price, and **Change** jumps straight to that option.
+- **Exterior and Interior.** One switch moves between walking around the car and sitting in it. Inside, the camera stays at the driver's eye point and dragging turns your head. The cabin has its own fill light and exposure, because very little scene light reaches it.
+- **Use the car itself.** Dots on the vehicle open and close each door, step the headlights through off, daytime, low and high beam, and press the brake. A dot shows only when you can see that part.
+- **Vehicles.** The unbranded Khronos concept car (opening doors, two-tone body), the BMW M4 Competition, the Ducati Panigale V4 (no cabin, so no Interior switch) and a paint sample.
+- **Paint sample.** This shows a sculpted paint speed shape with a headlamp light bar, low and high beams, front, side and rear indicators and a wrap-around brake light. Pick one of nine materials (metallic flake, pearl tri-coat, colour-shift, candy, crystal flake, carbon fibre, brushed aluminium, chrome, solid), any colour, and a coating (gloss clear, ceramic, matte film or none). See [Paint sample materials](#paint-sample-materials).
+- **One menu.** The bar at the bottom lists what you can change: Paint, Wheels, Body, Seats, Lights and Scene. Each entry shows the current choice, opens one tray and points the camera at the right part. The tray never covers more than about half the stage, and the camera reframes above it.
+- **Technical settings stay out of the way.** Scene shows four places to choose from. Fog, exposure, lens effects and render quality sit behind **Advanced** in that tray.
+- **Price and Summary** are always in the header. The summary shows a picture of the build, specs and each option with its price, and **Change** jumps straight to that option.
+- Colour samples reflect finish changes and are always lit by the neutral studio, so colours compare the same way in every scene.
 - **Undo and reset.** Undo (button or Ctrl+Z) steps back through option changes per vehicle. **Reset** returns to the standard build and can itself be undone.
 - **Your build is remembered.** A plain visit restores the last build in this browser. A shared link always wins over it.
 - **Full screen** hides every control and shows only the vehicle. Esc or ✕ brings them back.
 - **Keyboard.** With the 3D view focused, arrow keys orbit and + / − zoom. Esc closes the open tray.
-- In **Scene → Lights**, choose off, daytime running lights, dipped or high beam, left and right indicators, hazards, brake lamps and car reverse lamps. Sides are relative to the driver or rider. Tail lights follow the headlights.
-- In **Scene**, pick the environment (Studio, Night, Open lot, Golden hour) and control fog density and height, volumetric lights, six-way mist, key light or sunlight, exposure, lens glow, depth of field and indoor floor polish. Reset applies only to the current scene. Each environment keeps its own adjustments during the session.
-- Use **Front**, **Side**, **Rear**, **Top**, **Detail** and **Beam** camera presets, orbit and zoom by hand. Auto-rotate, **Save image** and **Full screen** sit at the end of the camera bar.
+- In **Lights**, choose off, daytime running lights, dipped or high beam, left and right indicators, hazards, brake lamps and car reverse lamps. Sides are relative to the driver or rider. Tail lights follow the headlights.
+- In **Scene → Advanced**, control fog density and height, light beams, mist, key light or sunlight, exposure, lens glow, depth of field and indoor floor polish. Reset applies only to the current scene. Each environment keeps its own adjustments during the session.
+- Orbit and zoom by hand. Auto-rotate, **Save image** and **Full screen** sit at the end of the bottom bar.
 - **Engine sound.** The speaker button starts the engine: a recorded start-up hands over to a seamless idle loop. Hold **Hold to rev** (or Space) to raise RPM; release and it falls back to idle. See [Engine sound](#engine-sound).
-- Export a PNG or share the active vehicle, options, lighting, scene settings and camera preset by URL. Free orbit angles and settings for other scenes stay local.
-- **Render quality** (under **Scene**, remembered per browser):
+- Export a PNG or share the active vehicle, options, lighting, open doors, scene settings and view by URL. Free orbit angles and settings for other scenes stay local.
+- **Render quality** (under **Scene → Advanced**, remembered per browser):
   - **Ultra** (default on desktop): supersamples 1× screens at 1.5×, temporal AA, screen-space global illumination, reflections and contact shadows, plus god rays at golden hour.
   - **High** (default on touch or ≤4-core devices): native pixel ratio up to 1.5×, temporal AA, GTAO, screen-space reflections and contact shadows.
   - **Performance**: 1× pixel ratio, temporal AA and SSAO.
   - The WebGL 2 fallback keeps 4× MSAA with SSAO composited on top.
-- Phones use the same layout with a scrolling tray. In landscape the tray takes the place of the dock, and dock and camera bar share one row where they fit. **Share** opens the system share menu on touch devices.
+- Phones use the same layout: the menu gets its own row and trays scroll. **Share** opens the system share menu on touch devices.
 
 ### Compare environments
 
@@ -39,7 +41,7 @@ A real-time 3D configurator for two cars, a motorcycle and a paint sample that r
 | Open lot | Direct daylight, clear air and no default glow | Colour and contrast in daylight |
 | Golden hour | Low warm sun and light haze | Silhouettes, grazing reflections and long shadows |
 
-For a quick alignment check, open **Scene**, select **Night**, **Lights → High**, then **Beam**. Under **Scene**, switch volumetric lights off and back on without moving the camera. The same lamp pattern should still land on the floor. Repeat with low beam and the motorcycle.
+For a quick alignment check, open **Scene** and select **Night**, then **Lights → High** and **Inspect beam pattern**. Under **Scene → Advanced**, switch light beams off and back on without moving the camera. The same lamp pattern should still land on the floor. Repeat with low beam and the motorcycle.
 
 ## Tech
 
@@ -48,7 +50,7 @@ For a quick alignment check, open **Scene**, select **Night**, **Lights → High
 | Rendering | three.js r188 `WebGPURenderer` | WebGPU where available, automatic WebGL 2 fallback (force it with `?webgl`). |
 | Shaders | TSL (three.js node materials) | Shared materials, ground projection, reflection and atmosphere on both backends. |
 | Build | Vite 8 + TypeScript 7 | Fast dev server, small static output for GitHub Pages. |
-| Geometry | glTF + `EXT_meshopt_compression`, **lossless** | Full source detail, no simplification, original textures. Welding and meshopt stream coding take the M4 from 3.7 MB to 1.64 MB, the Panigale from 17.5 MB to 6.45 MB and the concept car from 11.2 MB to 8.1 MB, with every vertex verified bit-exact. Decoded on a worker pool. |
+| Geometry | glTF + `EXT_meshopt_compression`, **lossless** | Full source detail, no simplification, original textures. Welding and meshopt stream coding take the Panigale from 17.5 MB to 6.45 MB and the concept car from 11.2 MB to 8.1 MB, with every vertex verified bit-exact. Decoded on a worker pool. The M4 ships as the author's untouched 21.7 MB file. |
 | Threads | Web Workers | Mesh decode, HDR decode and HDR pixel work run off the main thread (see [Loading](#loading-and-threads)). |
 | Audio | Web Audio API | Sample-based engine: RPM crossfades, HRTF panning and convolution reverb per environment. |
 | Lighting | Poly Haven HDRIs (CC0) | 1K `.hdr` for lighting and reflections, 4K WebP panorama for what you see. |
@@ -138,9 +140,11 @@ npm install
 npm run dev
 ```
 
-`npm run build` writes the static site to `dist/`. `npm run assets` rebuilds the models from `assets-src/` into `public/models/` and then runs `scripts/verify-lossless.mjs`. The verifier fails unless every vertex position, normal and UV, the triangle count, the material and node names and the texture bytes match the source exactly.
+`npm run build` writes the static site to `dist/`. The M4 is not processed: `public/models/m4.glb` is the original file (SHA-256 `913ac951…b8fb`).
 
-Why not KTX2 textures: the models carry little texture data: 54 KB (M4), 113 KB (Panigale) and 2.8 MB (concept car). Basis Universal would add a transcoder download and re-encode those textures lossily, so they ship as the original JPEG, PNG and WebP files.
+`npm run assets` rebuilds the Panigale and concept car from `assets-src/` into `public/models/` and then runs `scripts/verify-lossless.mjs`. The verifier fails unless every vertex position, normal and UV, the triangle count, the material and node names and the texture bytes match the source exactly.
+
+Why not KTX2 textures: the models carry little texture data: 2.1 MB (M4), 113 KB (Panigale) and 2.8 MB (concept car). Basis Universal would add a transcoder download and re-encode those textures lossily, so they ship as the original JPEG, PNG and WebP files.
 
 ## Project layout
 
@@ -149,7 +153,8 @@ src/main.ts           renderer, quality presets, loading, UI, camera, state <-> 
 src/audio.ts          Web Audio engine: start-up, idle/throttle loops, HRTF, reverb
 src/hdr.worker.ts     worker: HDR fetch/decode, softboxes, sun detection, sun clamp
 src/lamps.ts          fitted vehicle light assemblies and individual circuits
-src/light-panel.ts    Studio panels (environment, lights, atmosphere, quality), scene defaults
+src/light-panel.ts    Lights, Scene and Advanced trays, scene defaults
+src/spots.ts          clickable points on doors and lamps
 src/spill.ts          shared headlight projection and ground illumination
 src/atmosphere.ts     height fog and depth-limited scattering
 src/mist.ts           six-axis directional mist textures
@@ -160,7 +165,7 @@ src/occlusion.ts      render pipeline: pre-pass, SSGI/GTAO/SSR/contact shadows, 
 src/vehicles.ts       catalogue: options, prices, material targets, accessory placement, camera views
 src/environments.ts   studio / ground-projected environments, worker HDR loading, reflective floor
 assets-src/           original downloaded models
-public/models, env    optimised models and environments that ship
+public/models, env    models and environments that ship
 scripts/optimize-assets.mjs   lossless glTF-Transform pipeline
 scripts/verify-lossless.mjs   proves output == source (geometry, names, textures)
 ```

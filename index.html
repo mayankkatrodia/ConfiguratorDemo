@@ -20,7 +20,8 @@
   </head>
   <body>
     <header class="top">
-      <div class="brand"><i></i>APEX <em>Studio</em></div>
+      <div class="brand"><i></i>APEX</div>
+      <div class="model"><h1 id="name"></h1><p id="tagline"></p></div>
       <div id="switch" class="segmented" role="group" aria-label="Vehicle">
         <button data-vehicle="concept" aria-pressed="true">Concept</button>
         <button data-vehicle="car" aria-pressed="false">M4</button>
@@ -29,37 +30,42 @@
       </div>
       <div class="actions">
         <button id="sound" class="icon" title="Start engine" aria-label="Start engine" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3zM16 8q4 4 0 8M19 5q7 7 0 14"/></svg></button>
-        <button id="share" class="icon" title="Copy link to this build" aria-label="Copy link to this build"><svg viewBox="0 0 24 24"><path d="M8 11l8-5M8 13l8 5"/><circle cx="5" cy="12" r="3"/><circle cx="19" cy="5" r="3"/><circle cx="19" cy="19" r="3"/></svg><span>Share</span></button>
+        <button id="share" class="icon" title="Copy link to this build" aria-label="Copy link to this build"><svg viewBox="0 0 24 24"><path d="M8 11l8-5M8 13l8 5"/><circle cx="5" cy="12" r="3"/><circle cx="19" cy="5" r="3"/><circle cx="19" cy="19" r="3"/></svg></button>
+        <button id="summaryBtn" title="Price breakdown and summary"><b id="total" role="status"></b><span>Summary</span></button>
       </div>
     </header>
 
     <main class="stage">
       <canvas id="scene" tabindex="0" role="img" aria-label="3D view of the configured vehicle. Drag or use the arrow keys to rotate, scroll or use plus and minus to zoom."></canvas>
-      <section class="build" aria-label="Your build">
-        <p id="tagline"></p><h1 id="name"></h1>
-        <div>
-          <button id="summaryBtn" title="Price breakdown and summary"><b id="total" role="status"></b><span>Summary ›</span></button>
-          <button id="undo" hidden title="Undo last change (Ctrl+Z)" aria-label="Undo last change"><svg viewBox="0 0 24 24"><path d="M8 4L3 9l5 5M3 9h11a6 6 0 0 1 0 12h-3"/></svg></button>
-        </div>
-      </section>
-      <div class="views"><div class="hint">Drag to rotate · Scroll to zoom</div><div id="dock" class="dock" role="toolbar" aria-label="Lights and paint"></div><div id="views" role="group" aria-label="Camera views"></div><i class="sep"></i>
-        <button id="spin" aria-pressed="false" title="Auto-rotate" aria-label="Auto-rotate"><svg viewBox="0 0 24 24"><path d="M20 10a8 8 0 1 0 0 5M20 4v6h-6"/></svg></button>
-        <button id="shot" title="Save image" aria-label="Save image"><svg viewBox="0 0 24 24"><path d="M3 7h5l2-3h4l2 3h5v13H3z"/><circle cx="12" cy="13" r="4"/></svg></button>
-        <button id="clean" title="Full screen, vehicle only" aria-label="Full screen, vehicle only"><svg viewBox="0 0 24 24"><path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/></svg></button>
-      </div>
+      <div id="spots" class="spots" role="group" aria-label="Parts you can use on the vehicle"></div>
+      <div class="hint">Drag to rotate · Scroll to zoom</div>
       <button id="exitClean" class="exit-clean" aria-label="Exit full screen">✕</button>
       <button id="rev" class="rev" hidden title="Hold to rev (Space)"><span>Hold to rev</span><kbd>Space</kbd></button>
+      <aside id="panel" class="panel" aria-labelledby="panelTitle">
+        <div class="panel-head">
+          <h2 id="panelTitle"></h2>
+          <button id="undo" hidden title="Undo last change (Ctrl+Z)">Undo</button>
+          <button id="resetBuild" title="Back to the standard build">Reset</button>
+          <button id="advanced" hidden aria-pressed="false">Advanced</button>
+          <button id="closeSheet" class="round" aria-label="Close">✕</button>
+        </div>
+        <div id="groups" class="groups"></div>
+      </aside>
       <div id="loader" class="loader on" role="status"><p>Loading 3D model…</p><div class="track"><div id="bar"></div></div></div>
     </main>
 
-    <aside class="panel" aria-label="Options">
-      <div class="sheet-head">
-        <nav id="tabs" class="tabs" role="tablist"></nav>
-        <button id="resetBuild">Reset</button>
-        <button id="closeSheet" class="close-sheet" aria-label="Close options">✕</button>
+    <footer class="console">
+      <div id="views" class="segmented" role="group" aria-label="View">
+        <button data-view="Front" aria-pressed="true">Exterior</button>
+        <button data-view="Interior" aria-pressed="false">Interior</button>
       </div>
-      <div id="groups" class="groups"></div>
-    </aside>
+      <nav id="menu" aria-label="Customise"></nav>
+      <div class="tools" role="group" aria-label="Viewing tools">
+        <button id="spin" class="round" aria-pressed="false" title="Auto-rotate" aria-label="Auto-rotate"><svg viewBox="0 0 24 24"><path d="M20 10a8 8 0 1 0 0 5M20 4v6h-6"/></svg></button>
+        <button id="shot" class="round" title="Save image" aria-label="Save image"><svg viewBox="0 0 24 24"><path d="M3 7h5l2-3h4l2 3h5v13H3z"/><circle cx="12" cy="13" r="4"/></svg></button>
+        <button id="clean" class="round" title="Full screen, vehicle only" aria-label="Full screen, vehicle only"><svg viewBox="0 0 24 24"><path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/></svg></button>
+      </div>
+    </footer>
 
     <dialog id="summary">
       <form method="dialog"><button class="close" aria-label="Close">✕</button></form>

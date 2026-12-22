@@ -58,19 +58,21 @@ const descriptions:Record<string,string> = {
   studio:'Softboxes and a seamless floor', night:'Cool rim light and low mist',
   lot:'Clear daylight and open sky', sunset:'Warm sunlight and long shadows'
 };
-export function scenePanel(env:EnvDef, fx:Effects, quality:Quality, backend:string) {
+export function scenePanel(env:EnvDef, fx:Effects, quality:Quality, backend:string, advanced:boolean) {
   const air = fx.volume && fx.fog>0;
-  return `<div class="scene-panel">
-    <fieldset class="group"><legend>Environment<button id="resetFx" aria-label="Reset ${env.name} settings">Reset</button></legend>
+  if (!advanced) return `<div class="scene-panel">
+    <div class="group">
       <div class="env-grid" role="group" aria-label="Environment">${envs.map(e=>
         `<button data-env="${e.id}" aria-pressed="${e.id===env.id}">${icon(e.id)}<strong>${e.name}</strong><small>${descriptions[e.id]}</small></button>`).join('')}</div>
-    </fieldset>
-    <fieldset class="group"><legend>Atmosphere</legend>
+    </div>
+  </div>`;
+  return `<div class="scene-panel columns">
+    <fieldset class="group"><legend>Atmosphere<button id="resetFx" aria-label="Reset ${env.name} settings">Reset</button></legend>
       <label class="ev">Fog density <input id="fog" type="range" min="0" max="100" step="1" value="${fx.fog}"><output id="fogValue">${fx.fog}%</output></label>
       <label class="ev">Fog height <input id="height" type="range" min="0.2" max="4" step="0.1" value="${fx.height}"><output id="heightValue">${fx.height.toFixed(1)} m</output></label>
       <div class="fx-grid">
-        ${toggle('volume','Volumetric lights',air)}
-        ${toggle('mist','Six-way mist',fx.mist&&air)}
+        ${toggle('volume','Light beams',air)}
+        ${toggle('mist','Mist',fx.mist&&air)}
       </div>
     </fieldset>
     <fieldset class="group"><legend>Light & camera</legend>

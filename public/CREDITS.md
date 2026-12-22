@@ -7,8 +7,8 @@ Prices are illustrative. This independent demo is unaffiliated with the manufact
 All three 3D works are licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), as stated in their embedded asset metadata. Trademarks belong to their respective owners.
 
 - [Car Concept](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept) © 2024 Darmstadt Graphics Group GmbH, model and textures by Eric Chadwick, based on a public-domain model by [Unity Fan](https://sketchfab.com/3d-models/free-concept-car-004-public-domain-cc0-4cba124633eb494eadc3bb0c4660ad7e). Paint, wheel, glass and lamp materials adapted at runtime; doors animated here. The Khronos and 3D Commerce logos on the model are trademarks of the Khronos Group.
-- [BMW M4 Competition M Package](https://sketchfab.com/3d-models/bmw-m4-competition-m-package-5c0a2dafb1ad408d9fc9eeef9aee531b) by [𝙎𝙍𝙏 𝙋𝙚𝙧𝙛𝙤𝙢𝙖𝙣𝙘𝙚™](https://sketchfab.com/TheRealSRT). [Web derivative](https://github.com/lukaizj/car-mod-saas/blob/main/public/models/ATTRIBUTION.md) with reduced textures, hidden geometry removed and meshopt compression. Runtime materials and graphics selection adapted here.
-- [Ducati Panigale V4](https://sketchfab.com/3d-models/ducati-panigale-v4-47f87e3d70f644289e34cbff91255d0c) by [ROY](https://sketchfab.com/roy.gearloft.in), via Objaverse. Simplified, quantized, meshopt compressed, textures converted to WebP, materials adapted, rear wheel aligned and bike leveled at runtime.
+- [BMW M4 Competition M Package](https://sketchfab.com/3d-models/bmw-m4-competition-m-package-5c0a2dafb1ad408d9fc9eeef9aee531b) by [𝙎𝙍𝙏 𝙋𝙚𝙧𝙛𝙤𝙢𝙖𝙣𝙘𝙚™](https://sketchfab.com/TheRealSRT). The original, unmodified file, obtained from [this copy](https://github.com/lukaizj/car-mod-saas/blob/main/public/models/ATTRIBUTION.md). Materials, trim colours and graphics selection adapted at runtime.
+- [Ducati Panigale V4](https://sketchfab.com/3d-models/ducati-panigale-v4-47f87e3d70f644289e34cbff91255d0c) by [ROY](https://sketchfab.com/roy.gearloft.in), via Objaverse. Losslessly re-compressed, materials adapted, rear wheel aligned and bike leveled at runtime.
 
 ## Audio
 
@@ -27,7 +27,7 @@ All three 3D works are licensed under [CC BY 4.0](https://creativecommons.org/li
 | `models/backpack.glb` | [Backpack](https://poly.pizza/m/5UQVd1Agl11) | Alex Safayan | CC BY 3.0 |
 | `models/cooler.glb` | [Cooler Box](https://poly.pizza/m/63CkYTkeQP) | MilkAndBanana | CC0 |
 
-The concept car, M4 and Panigale are re-compressed losslessly (welded, meshopt) with `npm run assets`. Geometry and textures are verified identical to the downloads.
+The concept car and Panigale are re-compressed losslessly (welded, meshopt) with `npm run assets`, and verified identical to the files in `assets-src/`. The M4 is shipped as published.
 
 ## Environments (HDRIs)
 

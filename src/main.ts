@@ -1,3 +1,4 @@
+import { findSpots, placeSpots, type Spot } from './spots';
 import { fitLamps, readLighting, beams, type Lighting } from './lamps';
 import { buildShape } from './shape';
 import { createFinishes, type Finishes, type FinishId } from './finishes';
@@ -64,8 +65,24 @@ function loadGLTF(url: string, onProgress?: (p: number) => void) {
 }
 
 type FinishMaterial = THREE.MeshPhysicalMaterial | THREE.MeshPhysicalNodeMaterial;
-type Loaded = { lamps:ReturnType<typeof fitLamps>; v: Vehicle; root: THREE.Group; surface: ReturnType<typeof automotivePaint>; mats: Map<string, FinishMaterial>; box: THREE.Box3; finishes?: Finishes; swing: (open: number) => void };
+type Loaded = { lamps:ReturnType<typeof fitLamps>; v: Vehicle; root: THREE.Group; surface: ReturnType<typeof automotivePaint>; mats: Map<string, FinishMaterial>; box: THREE.Box3; finishes?: Finishes; swing: (door: number, open: number) => void; spots: Spot[] };
 const loaded = new Map<string, Loaded>();
+
+// The M4's author left the cover on top of the dash in the bodywork mesh; give those triangles the dash material.
+function dashCover(body: THREE.Mesh, dash: THREE.Material) {
+  const inDash = new THREE.Box3(new THREE.Vector3(-0.4, 0.9, 0.5), new THREE.Vector3(0.4, 1.05, 0.95));
+  const g = body.geometry, index = g.index!, p = new THREE.Vector3();
+  const paint: number[] = [], cover: number[] = [];
+  for (let i = 0; i < index.count; i += 3) {
+    const tri = [index.getX(i), index.getX(i + 1), index.getX(i + 2)];
+    const inside = tri.every(k => inDash.containsPoint(p.fromBufferAttribute(g.attributes.position, k).applyMatrix4(body.matrixWorld)));
+    (inside ? cover : paint).push(...tri);
+  }
+  g.setIndex([...paint, ...cover]);
+  g.addGroup(0, paint.length, 0);
+  g.addGroup(paint.length, cover.length, 1);
+  body.material = [body.material as THREE.Material, dash];
+}
 
 async function prepare(v: Vehicle, onProgress?: (p: number) => void): Promise<Loaded> {
   if (loaded.has(v.id)) return loaded.get(v.id)!;
@@ -123,6 +140,7 @@ async function prepare(v: Vehicle, onProgress?: (p: number) => void): Promise<Lo
       new THREE.MeshStandardMaterial({color:0x090b0f,roughness:0.95}));
     radiator.position.set(0,0.42,1.99);
     root.add(radiator);
+    dashCover(root.getObjectByName('Object_6') as THREE.Mesh, mats.get('Meshespillars1Mtl')!);
   }
   root.add(groundShadow(renderer, root, v.length));
   // Doors turn around the vertical through their own origin, which sits on the hinge.
@@ -131,10 +149,12 @@ async function prepare(v: Vehicle, onProgress?: (p: number) => void): Promise<Lo
     const axis = new THREE.Vector3(0, 1, 0).applyQuaternion(node.getWorldQuaternion(new THREE.Quaternion()).invert());
     return { node, angle, axis, shut: node.quaternion.clone() };
   });
-  const swing = (open: number) => {
-    for (const d of doors) d.node.quaternion.setFromAxisAngle(d.axis, d.angle * open).premultiply(d.shut);
+  const swing = (door: number, open: number) => {
+    const d = doors[door];
+    d?.node.quaternion.setFromAxisAngle(d.axis, d.angle * open).premultiply(d.shut);
   };
-  const l = { v, root, surface, mats, box, lamps: fitLamps(root,v.id), finishes, swing };
+  const lamps = fitLamps(root,v.id);
+  const l = { v, root, surface, mats, box, lamps, finishes, swing, spots: findSpots(root, doors.map(d => d.node)) };
   loaded.set(v.id, l);
   return l;
 }
@@ -196,7 +216,8 @@ function applyScene() {
 }
 let blinkStart = 0;
 let illuminated = true;
-let doorsOpen = false, doorSwing = 0;
+let doorsOpen = [false, false]; // left, right
+const doorSwing = [0, 0];
 
 // URL hash holds the full build, so a link reproduces it: #car&paint=blue&rims=black
 function readHash() {
@@ -205,7 +226,8 @@ function readHash() {
   const view = p.get('view');
   activeView = view && Object.hasOwn(vehicles[id].views,view) ? view : 'Front';
   lighting[id] = readLighting(p,id!=='car');
-  doorsOpen = p.get('doors')==='1';
+  const doors = p.get('doors') ?? '';
+  doorsOpen = [doors[0]==='1', doors==='1' || doors[1]==='1']; // a plain 1 in older links means both
   env = envs.find(e=>e.id===p.get('env')) ?? envs[0];
   const base = sceneDefaults(env.id,light);
   const flag=(name:string, fallback:boolean)=>p.has(name)?p.get(name)==='1':fallback;
@@ -235,7 +257,7 @@ function writeHash() {
   if (lamps.signal!=='off') p.set('signal',lamps.signal);
   if (lamps.brake) p.set('brake','1');
   if (lamps.reverse) p.set('reverse','1');
-  if (doorsOpen && current.doors) p.set('doors','1');
+  if (current.doors && doorsOpen.includes(true)) p.set('doors',doorsOpen.map(Number).join(''));
   p.set('glow',fx.bloom?'1':'0');
   if (fx.portrait) p.set('dof','1');
   if (!env.bg) p.set('polish',fx.polish?'1':'0');
@@ -253,20 +275,21 @@ const choiceOf = (v: Vehicle, g: Group) => g.choices.find((c) => c.id === state[
 const total = (v: Vehicle) => v.groups.reduce((s, g) => s + choiceOf(v, g).price, v.basePrice);
 
 // ---------- UI ----------
-const icons: Record<string, string> = {
-  beam: '<svg viewBox="0 0 24 24"><path d="M11 5C6 5 3 8 3 12s3 7 8 7c1.6 0 2.5-3 2.5-7S12.6 5 11 5zM16.5 8H21M16.5 12H21M16.5 16H21"/></svg>',
-  doors: '<svg viewBox="0 0 24 24"><path d="M4 20V11l6-7h10v16zM4 11h16M15 15h2"/></svg>',
-  left: '<svg viewBox="0 0 24 24"><path d="M3 12l7-7v4h10v6H10v4z"/></svg>',
-  hazard: '<svg viewBox="0 0 24 24"><path d="M12 3l10 17H2zM12 9.5l4.6 8H7.4z"/></svg>',
-  right: '<svg viewBox="0 0 24 24"><path d="M21 12l-7-7v4H4v6h10v4z"/></svg>',
-  scene: '<svg viewBox="0 0 24 24"><circle cx="8" cy="8" r="3"/><path d="M8 2v1M2 8h1M3.8 3.8l.7.7M12.2 3.8l-.7.7M2 20l6-6 4 4 5-7 5 9z"/></svg>',
-  brake: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/><path d="M5 5.5a9.5 9.5 0 0 0 0 13M19 5.5a9.5 9.5 0 0 1 0 13M12 9v3.5M12 15.2v.1"/></svg>',
+const menuIcons: Record<string, string> = {
+  Material: 'M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9',
+  Wheels: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM12 3v6.5M12 14.5V21M3 12h6.5M14.5 12H21',
+  Body: 'M5 17H3v-4l3-1 3-4h6l4 4 2 1v4h-2M9 17h6M7 15a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM17 15a2 2 0 1 0 0 4 2 2 0 0 0 0-4z',
+  Seats: 'M8 3h2.5L12 13h6a2 2 0 0 1 2 2v2H9.5a2 2 0 0 1-2-1.7L6 5a2 2 0 0 1 2-2zM10 17v4M18 17v4',
+  Lights: 'M11 5C6 5 3 8 3 12s3 7 8 7c1.6 0 2.5-3 2.5-7S12.6 5 11 5zM16.5 8H21M16.5 12H21M16.5 16H21',
+  Scene: 'M8 5a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM2 20l6-6 4 4 5-7 5 9z'
 };
-const beamNames = { off: ['Off','Lights off'], drl: ['DRL','Daytime running lights'], low: ['Low','Low beam'], high: ['High','High beam'] };
+const beamNames = { off: 'Off', drl: 'Daytime', low: 'Low beam', high: 'High beam' };
+const sectionsOf = (v: Vehicle) => [...new Set<string>(v.groups.map(g => g.section))];
 let sheetOpen = false;
 let activeView = 'Front';
 function bFocus(selector:string) { $(selector)?.focus({preventScroll:true}); }
-let section = 'Exterior';
+let section = 'Paint';
+let advanced = false; // fog, exposure, render quality: useful to few, so never shown until asked for
 const inStudio = () => section === 'Scene' || section === 'Lights';
 let samples: ReturnType<typeof createPaintSamples> | undefined;
 function updateChips() {
@@ -283,13 +306,8 @@ function renderPanel() {
   const colorCount = v.groups.find(g=>g.id==='paint')!.choices.length;
   $('#name').textContent = v.name;
   $('#tagline').textContent = v.tagline;
-  const studio = inStudio();
-  document.body.classList.toggle('studio', studio);
-  const sections: string[] = studio ? ['Scene','Lights'] : [...new Set(v.groups.map((g) => g.section))];
-  if (!sections.includes(section)) section = sections[0];
-  $('#tabs').innerHTML = sections
-    .map((s) => `<button role="tab" aria-selected="${s === section}" data-section="${s}">${s}</button>`)
-    .join('');
+  if (!inStudio() && !sectionsOf(v).includes(section)) section = sectionsOf(v)[0];
+  $('#panelTitle').textContent = section;
   $('#groups').innerHTML = v.groups
     .filter((g) => g.section === section)
     .map((g) => {
@@ -305,26 +323,18 @@ function renderPanel() {
     .join('');
   refreshControls();
   updateChips();
-  if (section === 'Accessories') {
+  if (section === 'Body' && v.reference) {
     $('#groups').insertAdjacentHTML('beforeend', '<a class="reference" target="_blank" rel="noopener" href="'+v.reference+'">View real accessory photos ↗</a>');
   }
   $('#total').textContent = v.basePrice ? fmt.format(total(v)) : '';
-  $('#undo').hidden = !past[v.id].length;
-  $('#views').innerHTML = Object.keys(v.views).map((k) => `<button aria-pressed="${activeView === k}" data-view="${k}">${k}</button>`).join('');
+  $('#undo').hidden = inStudio() || !past[v.id].length;
+  $('#resetBuild').hidden = inStudio();
+  $('#advanced').hidden = section !== 'Scene';
+  $('#advanced').textContent = advanced ? 'Back to scenes' : 'Advanced';
+  if (section === 'Scene' && advanced) $('#panelTitle').textContent = 'Advanced';
+  $('#views').style.visibility = v.views.Interior ? '' : 'hidden'; // keeps its place, so the menu does not jump
   document.querySelectorAll<HTMLButtonElement>('#switch button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.vehicle === v.id)));
 }
-
-$('#tabs').addEventListener('click', (e) => {
-  const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-section]');
-  if (!b) return;
-  section = b.dataset.section!;
-  renderPanel();
-  $('#groups').scrollTop = 0;
-  bFocus('[data-section="'+section+'"]');
-  if (section==='Lights'||section==='Scene') return reframe();
-  if (section==='Interior') return goTo('Interior');
-  goTo(section === 'Wheels' || (section === 'Accessories' && current.id === 'car') ? 'Side' : 'Front');
-});
 
 $('#groups').addEventListener('click', (e) => {
   const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-choice]');
@@ -350,7 +360,7 @@ function undo() {
   const picks = past[current.id].pop();
   if (picks) setBuild(picks);
 }
-$('#undo').addEventListener('click', () => { undo(); if ($('#undo').hidden) bFocus('#summaryBtn'); });
+$('#undo').addEventListener('click', () => { undo(); if ($('#undo').hidden) bFocus('#resetBuild'); });
 $('#resetBuild').addEventListener('click', () => {
   const picks = defaults(current);
   if (current.groups.every(g => state[current.id][g.id] === picks[g.id])) return toast('Already the standard build');
@@ -410,7 +420,7 @@ $('#spin').addEventListener('click', (e) => {
 });
 
 function snapshot(type = 'image/png') {
-  pipeline.render(activeView==='Detail'?0.72:current.length,controls.getDistance(),fx.ev); // render and read in the same task so the frame is still there
+  renderFrame(); // render and read in the same task so the frame is still there
   return canvas.toDataURL(type, 0.9);
 }
 $('#shot').addEventListener('click', () => {
@@ -448,10 +458,7 @@ $('#summaryBody').addEventListener('click', e => {
   const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-edit]');
   if (!b) return;
   $<HTMLDialogElement>('#summary').close();
-  section = b.dataset.edit!;
-  renderPanel();
-  setSheet(true);
-  $('[data-section="'+section+'"]').click(); // same camera move and focus as picking the tab
+  openSection(b.dataset.edit!);
 });
 $('#summaryShare').addEventListener('click', share);
 
@@ -482,9 +489,9 @@ let fly: { from: THREE.Spherical; to: THREE.Spherical; tFrom: THREE.Vector3; tTo
 // Fraction of the stage hidden by the controls along its bottom edge.
 let hiddenPart = 0;
 function measureHidden() {
-  if (document.body.classList.contains('clean')) return 0;
   const box = canvas.getBoundingClientRect();
-  const top = $(sheetOpen ? '.panel' : '#dock').getBoundingClientRect().top;
+  if (!sheetOpen) return 0;
+  const top = $('#panel').getBoundingClientRect().top;
   return THREE.MathUtils.clamp((box.bottom - top) / box.height, 0, 0.7);
 }
 // Lifts the subject into the free area above the controls. The aim point moves down the screen; the camera follows
@@ -498,6 +505,7 @@ function liftSubject(to: THREE.Vector3, tTo: THREE.Vector3, hidden: number) {
 }
 // The controls changed size: keep the vehicle in the free area, from a preset or from wherever the visitor orbited to.
 function reframe() {
+  if (inside) return;
   if (activeView) return goTo(activeView);
   const before = hiddenPart;
   hiddenPart = measureHidden();
@@ -505,9 +513,32 @@ function reframe() {
   liftSubject(to, tTo, hiddenPart - before);
   flyTo(to, tTo);
 }
+// Inside the cabin the camera turns on the spot, like a head, instead of circling the vehicle.
+let inside = false, cutTimer = 0;
+const lookRadius = 0.05;
+// A cabin gets little of the scene's light, so it has its own fill and exposure, as a photographer would set.
+// The light stays in the scene at zero: adding or removing one would rebuild every shader.
+const cabinFill = new THREE.HemisphereLight(0xffffff, 0x8a8580, 0);
+scene.add(cabinFill);
+const renderFrame = () => pipeline.render(inside ? 0.72 : current.length, inside ? 0.9 : controls.getDistance(), fx.ev + (inside ? 0.6 : 0));
 function goTo(view: string, instant = false) {
   const vw = current.views[view];
   if (!vw) return;
+  clearTimeout(cutTimer);
+  canvas.classList.remove('cut');
+  // Flying would go through the bodywork, so entering and leaving the cabin is a short fade.
+  if (!!vw.inside !== inside && !instant && !reduced.matches) {
+    canvas.classList.add('cut');
+    cutTimer = window.setTimeout(() => { goTo(view, true); writeHash(); }, 180);
+    return;
+  }
+  inside = !!vw.inside;
+  camera.fov = !inside ? 36 : camera.aspect < 1 ? 80 : 62;
+  camera.updateProjectionMatrix();
+  cabinFill.intensity = inside ? 1.6 : 0;
+  $('.hint').textContent = inside ? 'Drag to look around' : coarse ? 'Drag to rotate · Pinch to zoom' : 'Drag to rotate · Scroll to zoom';
+  controls.rotateSpeed = inside ? -0.4 : 1;
+  controls.maxDistance = inside ? lookRadius : 20;
   const tTo = new THREE.Vector3(...vw.target);
 
   // Views are framed for landscape; back off on narrow/portrait viewports so the vehicle still fits.
@@ -517,15 +548,16 @@ function goTo(view: string, instant = false) {
   const k = Math.max(verticalFit / Math.min(1, 1.2 * (1 - hiddenPart)), (bike ? 1.04 : 1.21) / camera.aspect);
   const to = new THREE.Vector3(...vw.pos).sub(tTo).multiplyScalar(k).add(tTo);
   if (current.id==='sample' && view==='Side' && lighting.sample.signal==='right') to.x*=-1;
-  liftSubject(to, tTo, hiddenPart);
-  controls.minDistance = view==='Detail' ? 0.55 : 1.2;
+  if (inside) {
+    to.set(...vw.pos);
+    tTo.sub(to).setLength(lookRadius).add(to);
+  } else liftSubject(to, tTo, hiddenPart);
+  controls.minDistance = inside ? lookRadius : 1.2;
   activeView = view;
-  if (view==='Interior') { doorsOpen = true; renderDock(); }
   if (!instant) writeHash();
   dirty = true;
   flyTo(to, tTo, instant);
-  document.querySelectorAll<HTMLButtonElement>('#views button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.view === view)));
-  $(`#views [data-view="${view}"]`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  document.querySelectorAll<HTMLButtonElement>('#views button').forEach((b) => b.setAttribute('aria-pressed', String((b.dataset.view === 'Interior') === inside)));
 }
 
 function flyTo(to: THREE.Vector3, tTo: THREE.Vector3, instant = false) {
@@ -550,7 +582,7 @@ async function show(v: Vehicle) {
   const token = ++showToken;
   silence();
   current = v;
-  section = activeView==='Beam' ? 'Lights' : 'Exterior';
+  section = activeView==='Beam' ? 'Lights' : sectionsOf(v)[0];
   renderPanel();
   writeHash();
   const ld = $('#loader');
@@ -581,7 +613,9 @@ async function show(v: Vehicle) {
   step('Compiling shaders…', 0.75);
   for (const o of loaded.values()) o.root.removeFromParent();
   scene.add(l.root);
-  l.swing(doorSwing = Number(doorsOpen)); // the animation may have run before the model arrived
+  doorsOpen.forEach((open, i) => l.swing(i, doorSwing[i] = Number(open))); // the animation may have run before the model arrived
+  $('#spots').innerHTML = l.spots.map(() => '<button hidden><span></span></button>').join('');
+  labelSpots();
   activeEnvironment=env;
   document.body.removeAttribute('aria-busy');
   applyScene();
@@ -624,8 +658,7 @@ function resize() {
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
-  placeSheet();
-  if (activeView) goTo(activeView,true);
+  if (activeView && !inside) goTo(activeView,true);
   dirty = true;
 }
 new ResizeObserver(resize).observe(canvas.parentElement!);
@@ -635,16 +668,15 @@ controls.addEventListener('change', () => { dirty = true; });
 function freeLook() {
   fly = null;
   $('.hint').hidden=true;
+  if (inside) return;
   activeView = '';
   writeHash();
-  document.querySelectorAll('#views button').forEach(b => b.setAttribute('aria-pressed','false'));
 }
 controls.addEventListener('start', freeLook);
-if (coarse) $('.hint').textContent = 'Drag to rotate · Pinch to zoom';
 const turn = 0.12, zoom = 0.92;
 const orbitKeys: Record<string, () => void> = {
-  ArrowLeft: () => controls.rotateLeft(turn), ArrowRight: () => controls.rotateLeft(-turn),
-  ArrowUp: () => controls.rotateUp(turn), ArrowDown: () => controls.rotateUp(-turn),
+  ArrowLeft: () => controls.rotateLeft(inside ? -turn : turn), ArrowRight: () => controls.rotateLeft(inside ? turn : -turn),
+  ArrowUp: () => controls.rotateUp(inside ? -turn : turn), ArrowDown: () => controls.rotateUp(inside ? turn : -turn),
   '+': () => controls.dollyIn(zoom), '=': () => controls.dollyIn(zoom), '-': () => controls.dollyOut(zoom)
 };
 canvas.addEventListener('keydown', e => {
@@ -666,13 +698,14 @@ function animate() {
     }
   }
   if (fly || colorTweens.size) dirty = true;
-  const swingTo = Number(doorsOpen);
-  if (doorSwing !== swingTo) {
+  doorsOpen.forEach((open, i) => {
+    const left = Number(open) - doorSwing[i];
+    if (!left) return;
     const step = reduced.matches ? 1 : dt / 0.9;
-    doorSwing += THREE.MathUtils.clamp(swingTo - doorSwing, -step, step);
-    loaded.get(current.id)?.swing(THREE.MathUtils.smootherstep(doorSwing, 0, 1));
+    doorSwing[i] += THREE.MathUtils.clamp(left, -step, step);
+    loaded.get(current.id)?.swing(i, THREE.MathUtils.smootherstep(doorSwing[i], 0, 1));
     dirty = true;
-  }
+  });
   if (fly) {
     fly.t = Math.min(1, fly.t + dt / 0.9);
     const e = 1 - Math.pow(1 - fly.t, 3);
@@ -691,7 +724,8 @@ function animate() {
     if (tw.t === 1) colorTweens.delete(c);
   }
   // The aim point can sit below the floor (see liftSubject), so limit the tilt by camera height, not only by angle.
-  controls.maxPolarAngle = Math.min(Math.PI / 2 - 0.03, Math.acos(THREE.MathUtils.clamp((0.12 - controls.target.y) / controls.getDistance(), -1, 1)));
+  controls.minPolarAngle = inside ? 1 : 0;
+  controls.maxPolarAngle = inside ? 2.3 : Math.min(Math.PI / 2 - 0.03, Math.acos(THREE.MathUtils.clamp((0.12 - controls.target.y) / controls.getDistance(), -1, 1)));
   controls.update(dt);
   if (engineRunning()) updateEngine(dt, camera, current.id === 'bike' ? exhaust.set(0.12,0.45,-0.55) : exhaust.set(0,0.35,0.1-current.length/2));
   // Temporal effects (TRAA, SSGI, SSR) keep converging for a moment after the view stops changing.
@@ -699,7 +733,9 @@ function animate() {
   if (settle > 0 && !document.hidden) {
     dirty = false;
     settle--;
-    pipeline.render(activeView==='Detail'?0.72:current.length,controls.getDistance(),fx.ev);
+    renderFrame();
+    const l = loaded.get(current.id);
+    if (l?.root.parent) placeSpots(l.spots, $('#spots').children, camera, inside, canvas.clientWidth, canvas.clientHeight);
     if (!raysOn && env.id === 'sunset' && quality === 'Ultra' && environment.sun.shadow.map) changeAO();
   }
 }
@@ -782,65 +818,66 @@ function updateLamps(l: Loaded) {
 }
 
 function refreshControls() {
-  renderDock();
+  renderMenu();
   if (section==='Lights') $('#groups').innerHTML = lightsPanel(current.id==='bike'||current.id==='sample',current.id==='car',lighting[current.id]);
-  if (section==='Scene') $('#groups').innerHTML = scenePanel(env,fx,quality,backend);
+  if (section==='Scene') $('#groups').innerHTML = scenePanel(env,fx,quality,backend,advanced);
 }
-// ---------- quick dock: lights, indicators and paint on the stage ----------
-function renderDock() {
-  const lamps = lighting[current.id];
-  const paint = current.groups.find(g=>g.id==='paint')!;
-  const button = (key: string, label: string, pressed: boolean, title = label) =>
-    `<button data-dock="${key}" aria-pressed="${pressed}" title="${title}" aria-label="${title}">${icons[key]}<span>${label}</span></button>`;
-  const sheetButton = (key: string, label: string, title: string, shown: boolean) =>
-    `<button data-dock="${key}" aria-expanded="${sheetOpen && shown}" title="${title}" aria-label="${title}">${key==='options' ? `<i class="dot" style="--sw:${colour.swatch}"></i>` : icons[key]}<span>${label}</span></button>`;
-  const [beamShort, beamLong] = beamNames[lamps.beam];
-  const colour = choiceOf(current, paint);
-  $('#dock').innerHTML =
-    button('beam', beamShort, lamps.beam!=='off', 'Headlamps: '+beamLong+'. Click for the next mode') +
-    button('left', 'Left', lamps.signal==='left', 'Left indicator') +
-    button('hazard', 'Hazard', lamps.signal==='hazard', 'Hazard lights') +
-    button('right', 'Right', lamps.signal==='right', 'Right indicator') +
-    button('brake', 'Brake', lamps.brake, 'Brake lights') +
-    (current.doors ? button('doors', 'Doors', doorsOpen, doorsOpen ? 'Close the doors' : 'Open the doors') : '') +
-    sheetButton('options', 'Options', `${current.id==='sample' ? 'Material, colour and coating' : 'Paint, wheels and accessories'}. Colour: ${colour.name}`, !inStudio()) +
-    sheetButton('scene', 'Scene', 'Scene, lights and render quality', inStudio());
+// ---------- main menu: one entry per thing you can change, showing what is chosen now ----------
+function renderMenu() {
+  const colour = choiceOf(current, current.groups.find(g=>g.id==='paint')!);
+  const value = (s: string) => s==='Lights' ? beamNames[lighting[current.id].beam] : s==='Scene' ? env.name : choiceOf(current, current.groups.find(g=>g.section===s)!).name;
+  $('#menu').innerHTML = [...sectionsOf(current),'Lights','Scene'].map(s =>
+    `<button data-section="${s}" aria-controls="panel" aria-expanded="${sheetOpen && s===section}">${s==='Paint' ? `<i class="dot" style="--sw:${colour.swatch}"></i>` : `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${menuIcons[s]}"/></svg>`}<span>${s}<small>${value(s)}</small></span></button>`).join('');
+  labelSpots();
 }
-$('#dock').addEventListener('click', e => {
-  const target = e.target as HTMLElement;
-  const b = target.closest<HTMLButtonElement>('[data-dock]');
+$('#menu').addEventListener('click', e => {
+  const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-section]');
   if (!b) return;
-  const key = b.dataset.dock!, lamps = lighting[current.id];
-  if (key==='options' || key==='scene') {
-    const other = inStudio() !== (key==='scene');
-    if (other) {
-      section = key==='scene' ? 'Scene' : 'Exterior';
-      renderPanel();
-      $('#groups').scrollTop = 0;
-    }
-    setSheet(other || !sheetOpen);
-    return bFocus('#dock [data-dock="'+key+'"]');
-  }
-  if (key==='doors') {
-    doorsOpen = !doorsOpen;
-  } else if (key==='beam') {
-    lamps.beam = beams[(beams.indexOf(lamps.beam)+1) % beams.length];
-    if (activeView==='Rear') goTo('Front');
-  } else if (key==='brake') {
-    lamps.brake = !lamps.brake;
-    if (lamps.brake && activeView!=='Rear') goTo('Rear');
-  } else {
-    lamps.signal = lamps.signal===key ? 'off' : key as Lighting['signal'];
-    blinkStart = performance.now();
-    illuminated = true;
-  }
+  if (sheetOpen && b.dataset.section===section) closeSheet();
+  else openSection(b.dataset.section!);
+});
+// ---------- points on the vehicle ----------
+function labelSpots() {
+  const lamps = lighting[current.id];
+  loaded.get(current.id)?.spots.forEach((s, i) => {
+    const b = $('#spots').children[i] as HTMLElement | undefined;
+    if (!b) return;
+    const on = s.kind==='door' ? doorsOpen[s.door] : s.kind==='front' ? lamps.beam!=='off' : lamps.brake;
+    const text = s.kind==='door' ? (on ? 'Close door' : 'Open door') : s.kind==='front' ? 'Headlights: '+beamNames[lamps.beam] : on ? 'Release brake' : 'Brake lights';
+    b.firstElementChild!.textContent = text;
+    b.setAttribute('aria-pressed', String(on));
+  });
+}
+$('#spots').addEventListener('click', e => {
+  const b = (e.target as HTMLElement).closest('button');
   const l = loaded.get(current.id);
-  if (l) updateLamps(l);
+  if (!b || !l) return;
+  const spot = l.spots[[...$('#spots').children].indexOf(b)], lamps = lighting[current.id];
+  if (spot.kind==='door') doorsOpen[spot.door] = !doorsOpen[spot.door];
+  else if (spot.kind==='front') lamps.beam = beams[(beams.indexOf(lamps.beam)+1) % beams.length];
+  else lamps.brake = !lamps.brake;
+  updateLamps(l);
   writeHash();
   refreshControls();
-  bFocus('#dock [data-dock="'+key+'"]');
 });
-const closeSheet = () => { setSheet(false); bFocus(`#dock [data-dock=${inStudio() ? 'scene' : 'options'}]`); };
+$('#advanced').addEventListener('click', () => {
+  advanced = !advanced;
+  renderPanel();
+  reframe();
+});
+// Opens the tray and points the camera at what it changes.
+function openSection(name: string) {
+  section = name;
+  advanced = false;
+  renderPanel();
+  $('#groups').scrollTop = 0;
+  setSheet(true);
+  if (name==='Seats') goTo('Interior');
+  else if (name==='Wheels') goTo('Side');
+  else if (name!=='Scene' && (name!=='Lights' || inside)) goTo('Front');
+  bFocus('#menu [data-section="'+name+'"]');
+}
+const closeSheet = () => { setSheet(false); bFocus('#menu [data-section="'+section+'"]'); };
 addEventListener('keydown', e => {
   if ($<HTMLDialogElement>('#summary').open) return;
   if (e.key==='Escape') {
@@ -851,22 +888,11 @@ addEventListener('keydown', e => {
     undo();
   }
 });
-// All options live in a sheet that opens above the bottom dock.
 function setSheet(open: boolean) {
   sheetOpen = open;
   document.body.classList.toggle('sheet', open);
-  if (open) placeSheet();
-  renderDock();
+  renderMenu();
   reframe();
-}
-function placeSheet() {
-  if (!sheetOpen) return;
-  // On landscape phones the sheet replaces the dock (hidden in CSS) instead of stacking on it.
-  const top = innerHeight <= 540 ? innerHeight : $('#dock').getBoundingClientRect().top, header = $('.top').getBoundingClientRect().bottom;
-  const panel = $('.panel');
-  panel.style.bottom = Math.round(innerHeight - top + 8) + 'px';
-  // Never more than about half of the stage: the vehicle has to stay in view while you choose.
-  panel.style.maxHeight = Math.round(Math.min(top - header - 20, 0.5 * canvas.clientHeight)) + 'px';
 }
 $('#closeSheet').addEventListener('click', closeSheet);
 $('#groups').addEventListener('click', e => {

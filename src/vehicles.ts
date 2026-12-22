@@ -3,7 +3,7 @@ export type Choice = { id: string; name: string; price: number; swatch?: string;
 
 export type Group = {
   id: string;
-  section: 'Exterior' | 'Wheels' | 'Interior' | 'Accessories';
+  section: 'Material' | 'Paint' | 'Wheels' | 'Body' | 'Seats';
   label: string;
   /** What the group changes in the scene; see applyChoice in main.ts. */
   target:
@@ -33,7 +33,8 @@ export type Vehicle = {
   doors?: Record<string, number>;
   groups: Group[];
   reference: string;
-  views: Record<string, { pos: [number, number, number]; target: [number, number, number] }>;
+  /** `inside` views put the camera at head height in the cabin and turn it on the spot. */
+  views: Record<string, { pos: [number, number, number]; target: [number, number, number]; inside?: true }>;
   specs: [string, string][];
 };
 
@@ -67,9 +68,9 @@ const glass = [
 
 function body(bike: boolean): Group[] {
   return [
-    {id:'paint', section:'Exterior', label:bike?'Fairing & tank':'Body paint', target:{kind:'color',material:'paint'},
+    {id:'paint', section:'Paint', label:bike?'Fairing & tank':'Body paint', target:{kind:'color',material:'paint'},
       choices:bike ? paints.map(c=>({...c,price:c.price/5})) : paints},
-    {id:'finish', section:'Exterior', label:'Paint finish', target:{kind:'finish',material:'paint'},
+    {id:'finish', section:'Paint', label:'Paint finish', target:{kind:'finish',material:'paint'},
       choices:bike ? finishes.map(c=>({...c,price:c.price/5})) : finishes},
     {id:'rims', section:'Wheels', label:'Wheel finish', target:{kind:'color',material:'rims'}, choices:rims}
   ];
@@ -80,21 +81,20 @@ export const vehicles: Record<Vehicle['id'], Vehicle> = {
     id:'sample',name:'Paint sample',tagline:'Speed shape  /  Finish library',basePrice:0,
     file:'',yaw:0,length:1.8,split:{},tune:{},reference:'',specs:[],
     groups:[
-      {id:'material',section:'Exterior',label:'Material',target:{kind:'material'},choices:[
+      {id:'material',section:'Material',label:'Material',target:{kind:'material'},choices:[
         {id:'metallic',name:'Metallic flake',price:0},{id:'pearl',name:'Pearl tri-coat',price:0},
         {id:'chameleon',name:'Colour-shift',price:0},{id:'candy',name:'Candy',price:0},
         {id:'crystal',name:'Crystal flake',price:0},{id:'carbon',name:'Carbon fibre',price:0},
         {id:'brushed',name:'Brushed aluminium',price:0},{id:'chrome',name:'Chrome',price:0},
         {id:'solid',name:'Solid',price:0}]},
-      {id:'paint',section:'Exterior',label:'Colour',target:{kind:'color',material:'paint'},choices:paints.map(c=>({...c,price:0}))},
-      {id:'coat',section:'Exterior',label:'Coating',target:{kind:'coat'},choices:[
+      {id:'paint',section:'Paint',label:'Colour',target:{kind:'color',material:'paint'},choices:paints.map(c=>({...c,price:0}))},
+      {id:'coat',section:'Paint',label:'Coating',target:{kind:'coat'},choices:[
         {id:'gloss',name:'Gloss clear',price:0},{id:'ceramic',name:'Ceramic',price:0},
         {id:'matte',name:'Matte film',price:0},{id:'bare',name:'No clear coat',price:0}]}
     ],
     views:{
       Front:{pos:[1.7,0.95,1.9],target:[0,0.2,0]}, Side:{pos:[2.9,0.62,0],target:[0,0.2,0]},
-      Rear:{pos:[-1.6,0.9,-2],target:[0,0.2,0]}, Top:{pos:[0.01,3.4,0],target:[0,0,0]},
-      Detail:{pos:[0.62,0.5,0.5],target:[0.2,0.3,0.12]},
+      Rear:{pos:[-1.6,0.9,-2],target:[0,0.2,0]},
       Beam:{pos:[5,2.2,5.2],target:[0,0.2,1.6]}
     }
   },
@@ -106,19 +106,18 @@ export const vehicles: Record<Vehicle['id'], Vehicle> = {
     doors:{BodyDoorLColor1:-1.1,BodyDoorRColor1:1.1},
     groups:[
       ...body(false),
-      {id:'accent',section:'Exterior',label:'Roof & lower body',target:{kind:'color',material:'accent'},
+      {id:'accent',section:'Body',label:'Roof & lower body',target:{kind:'color',material:'accent'},
         choices:[swatch('black','Black','#101114'),swatch('graphite','Graphite','#373b42',900),swatch('silver','Silver','#bbc0c5',900),swatch('carmine','Dark carmine','#4a0a0c',1200)]},
-      {id:'glass',section:'Exterior',label:'Window tint',target:{kind:'glass',material:'Glass'},choices:glass},
+      {id:'glass',section:'Body',label:'Window tint',target:{kind:'glass',material:'Glass'},choices:glass},
       {id:'brakes',section:'Wheels',label:'Brake calipers',target:{kind:'color',material:'Brake'},
         choices:[swatch('red','Red','#c91818'),swatch('blue','Blue','#14419c',280),swatch('gold','Gold','#e3a534',460)]},
-      {id:'trim',section:'Interior',label:'Seats & trim',target:{kind:'color',material:'trim'},
+      {id:'trim',section:'Seats',label:'Seats & trim',target:{kind:'color',material:'trim'},
         choices:[swatch('carmine','Carmine','#7f0f08'),swatch('black','Black','#17181b'),swatch('cream','Cream','#d9d0c0',1400),swatch('navy','Navy','#1b2b46',1400),swatch('tan','Tan','#8a5a33',1400)]}
     ],
     reference:'',
     views:{
       Front:{pos:[4.5,1.5,5.5],target:[0,0.5,0]}, Side:{pos:[7.4,1.15,0],target:[0,0.55,0]},
-      Rear:{pos:[-4.4,1.65,-5.5],target:[0,0.55,0]}, Top:{pos:[0.01,8.4,0],target:[0,0,0]},
-      Detail:{pos:[1.75,1.05,3.3],target:[0.68,0.6,2]}, Interior:{pos:[3.1,1.6,-1.6],target:[0.2,0.6,0.2]},
+      Rear:{pos:[-4.4,1.65,-5.5],target:[0,0.55,0]}, Interior:{pos:[0,0.92,0.2],target:[0,0.68,0.9],inside:true},
       Beam:{pos:[9.5,4.6,10],target:[0,0.38,2.8]}
     },
     specs:[['Body','Coupé'],['Doors','2'],['Length','4.36 m']]
@@ -131,21 +130,22 @@ export const vehicles: Record<Vehicle['id'], Vehicle> = {
       Meshespiggrill1Mtl:{color:'#42444b',metalness:0.45,roughness:0.39},
       Meshesm8rim0011Mtl:{color:'#222326',roughness:0.8,metalness:0},
       rims:{roughness:0.29,metalness:0.8}, Meshesheadlight51Mtl:{roughness:0.12},
-      Meshesblack161Mtl:{color:'#191a1e',roughness:0.42}
+      Meshesblack161Mtl:{color:'#191a1e',roughness:0.42}, Meshesblack151Mtl:{roughness:0.45}, Mesheswhite41Mtl:{color:'#191a1e',roughness:0.5}
     },
     groups:[
       ...body(false),
-      {id:'glass',section:'Exterior',label:'Window tint',target:{kind:'glass',material:'Mesheswindows1Mtl'},choices:glass},
+      {id:'glass',section:'Body',label:'Window tint',target:{kind:'glass',material:'Mesheswindows1Mtl'},choices:glass},
       {id:'brakes',section:'Wheels',label:'Brake calipers',target:{kind:'color',material:'Caliper1Mtl'},
         choices:[swatch('red','Red','#c91818'),swatch('blue','Blue','#14419c',280),swatch('gold','Gold','#e3a534',460)]},
-      {id:'decals',section:'Accessories',label:'Motorsport graphics',target:{kind:'accessory'},
-        choices:[{id:'none',name:'No decals',price:0},{id:'race',name:'Tricolour kit',price:650}]}
+      {id:'decals',section:'Body',label:'Motorsport graphics',target:{kind:'accessory'},
+        choices:[{id:'none',name:'No decals',price:0},{id:'race',name:'Tricolour kit',price:650}]},
+      {id:'trim',section:'Seats',label:'Seats & trim',target:{kind:'color',material:'Meshesblack151Mtl'},
+        choices:[swatch('graphite','Graphite','#3a3d43'),swatch('silver','Silver','#a4a7ab'),swatch('red','Red','#7f0f08',1400),swatch('cream','Cream','#cfc6b6',1400),swatch('tan','Tan','#8a5a33',1400)]}
     ],
     reference:'https://www.bmw-m.com/en/topics/magazine-article-pool/bmw-m-performance-parts-bmw-m3-m4.html',
     views:{
       Front:{pos:[4.9,1.65,6],target:[0,0.61,0]}, Side:{pos:[8,1.25,0],target:[0,0.65,0]},
-      Rear:{pos:[-4.8,1.75,-6],target:[0,0.65,0]}, Top:{pos:[0.01,9,0],target:[0,0,0]},
-      Detail:{pos:[1.71,1.15,3.1],target:[0.64,0.68,1.85]},
+      Rear:{pos:[-4.8,1.75,-6],target:[0,0.65,0]}, Interior:{pos:[0.36,1.12,-0.12],target:[0.3,0.95,1],inside:true},
       Beam:{pos:[9.5,4.6,10],target:[0,0.38,2.8]}
     },
     specs:[['Engine','3.0 L I6'],['Body','Coupé'],['Gearbox','8-speed']]
@@ -161,13 +161,12 @@ export const vehicles: Record<Vehicle['id'], Vehicle> = {
       ...body(true),
       {id:'rotor',section:'Wheels',label:'Disc finish',target:{kind:'color',material:'polish_matle'},
         choices:[swatch('steel','Steel','#cacaca'),swatch('titanium','Titanium','#77777b',180)]},
-      {id:'screen',section:'Accessories',label:'Windscreen',target:{kind:'glass',material:'screen'},choices:glass}
+      {id:'screen',section:'Body',label:'Windscreen',target:{kind:'glass',material:'screen'},choices:glass}
     ],
     reference:'https://www.proveliberemoto.it/en/home/484-screen-race-alto-ducati-panigale-v4-2018-2019-4-5-cm-smoke-wrs.html',
     views:{
       Front:{pos:[2.6,1.1,2.65],target:[0,0.55,0]}, Side:{pos:[3.8,0.95,0],target:[0,0.55,0]},
-      Rear:{pos:[0,0.94,-3.55],target:[0,0.55,0]}, Top:{pos:[0.01,4.4,0],target:[0,0,0]},
-      Detail:{pos:[0.84,0.96,1.32],target:[0.16,0.76,0.62]},
+      Rear:{pos:[0,0.94,-3.55],target:[0,0.55,0]},
       Beam:{pos:[7.6,3.1,7.3],target:[0,0.34,2.25]}
     },
     specs:[['Engine','V4'],['Capacity','1,103 cc'],['Gearbox','6-speed']]
